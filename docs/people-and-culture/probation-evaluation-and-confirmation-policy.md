@@ -166,7 +166,7 @@ The [Leave & Time-Off Policy](./leave-and-time-off-policy.md) governs leave appl
 
 - HRMS must show the actual probationary CL days taken, other available paid leave, and approved LWP.
 - An employee does not receive a duplicate annual-leave allocation during probation.
-- Blinto's proposed advance annual-leave benefit is not available before one year of service, subject to applicable law and stronger contractual rights.
+- Annual Leave and advance Annual Leave are not available before one year of continuous employment, even after confirmation, as set out in the [Leave & Time-Off Policy](./leave-and-time-off-policy.md), subject to applicable law and stronger contractual rights.
 - A lack of the company CL balance does not automatically justify denying protected leave or treating a genuine medical absence as misconduct.
 
 HR and Finance must verify the lawful basis before any unpaid-leave payroll adjustment. Management review is not a promise of paid exception, and no blanket deduction is authorized by this policy.

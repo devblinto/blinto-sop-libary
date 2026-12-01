@@ -5,7 +5,7 @@ department: People & Culture
 owner: People & Culture
 status: approved
 version: 1.7
-last_reviewed: 2026-11-12
+last_reviewed: 2026-12-01
 review_cycle: 6-months
 tags:
   - leave
@@ -44,7 +44,7 @@ This policy applies to Blinto employees according to their legal employment clas
 
 | Leave type | Blinto baseline / existing benefit | Paid? | Normal treatment |
 | --- | --- | --- | --- |
-| **Annual / Earned Leave (AL/EL)** | **14 working days per calendar year for planning**, or the higher applicable legal/contractual entitlement | Yes | Full-day requests only; accrual and first-year eligibility rules apply; HR approval required |
+| **Annual / Earned Leave (AL/EL)** | **14 working days per calendar year for planning**, or the higher applicable legal/contractual entitlement | Yes | Available to take only after completing 1 year of continuous employment; full-day requests and HR approval required |
 | **Casual Leave (CL)** | **10 working days per calendar year** | Yes | Full-day or half-day (0.5 day); request at least 3 calendar days ahead when foreseeable; exceptions reviewed |
 | **Sick Leave (SL)** | **14 days per calendar year** | Yes, where eligible | Full-day requests only; inform HR/Lead promptly; medical evidence when applicable |
 | **Maternity Leave** | Applicable statutory/contractual entitlement, including **120 calendar days where eligible** | As legally/contractually required | Protected category, handled confidentially |
@@ -89,11 +89,11 @@ Casual Leave (CL) is for eligible personal or unexpected needs; Annual/Earned Le
 
 ### Entitlement and Accrual
 
-- Blinto uses **14 working days** as the ordinary annual planning baseline, pro-rated where relevant for employees joining during the year.
+- Blinto uses **14 working days** as the ordinary annual planning baseline, with statutory accrual and any applicable higher entitlement assessed individually. This planning baseline does not permit Annual Leave to be taken before the first service anniversary.
 - For eligible adult workers covered by section 117 of the Bangladesh Labour Act, earned leave is calculated at **1 day for every 18 qualifying days worked** after satisfying the applicable continuous-service requirement. Legal deemed-work days must also be recognized.
 - If the statutory, contractual, or other approved entitlement is higher, the higher entitlement applies.
 - HRMS must show employees an understandable available balance, while retaining a separate statutory-accrual and reconciliation ledger.
-- For a new joiner who has completed probation but not one year of service, Blinto may permit leave from an already available **company-granted** AL balance. **This first-year company-granted balance is for paid time off only: it is not eligible for Blinto's voluntary cash encashment before one year of employment, including when the employee resigns or otherwise separates before that anniversary.** This does not extinguish any payment already required by law or a binding employment term. The benefit does not replace the statutory service requirement where that requirement applies.
+- **Annual Leave eligibility:** Employees must complete **one full year of continuous employment with Blinto** before they may apply for or take Annual/Earned Leave (AL/EL). **Completing probation or being confirmed does not make an employee eligible to take Annual Leave before the one-year anniversary.** HR must not approve AL requests for dates before that anniversary under this company policy. Any projected or accrued balance shown in HRMS before one year is not an available balance for taking leave or voluntary encashment. Independently applicable statutory or binding contractual entitlements must still be honored.
 
 ### Advance Annual Leave After One Year
 
@@ -102,7 +102,7 @@ After completing **one year of continuous employment**, an employee may request 
 - Advance AL requires HR approval after the Department Lead confirms coverage and handover.
 - HRMS records advance AL separately as a **negative/projected balance** rather than pretending it has already been earned.
 - The advance balance is reconciled against future earned leave, using **1 day for every 18 qualifying days worked** where that statutory rate applies, and any more favorable approved entitlement.
-- Employees who have not completed one year of service **cannot use this advance AL facility**, although they may use an otherwise available company-granted balance after probation.
+- Employees who have not completed one year of continuous employment **cannot use Advance Annual Leave or ordinary Annual Leave**, even if probation is complete or HRMS shows a projected balance.
 - Advance AL is not an automatic entitlement, and its approval must be documented.
 
 **If employment ends before advance AL has been earned:** HR and Finance must reconcile the negative balance. Days already taken may be treated as unpaid only where permitted by applicable law, the employment contract, a valid advance-leave agreement and applicable wage-deduction rules. **No automatic final-salary deduction is authorized by this policy.** The employee must receive an explanation and a chance to dispute the calculation. Legal and contractual dues must be paid in full.
@@ -176,7 +176,7 @@ The calculation must not be limited only to the carried-forward bucket if curren
 If an employee has exhausted their available Sick Leave balance but still needs time away for a genuine illness, they should notify HR as soon as reasonably possible and request the leave under an eligible, available balance. Subject to the employee's entitlement, approval requirements, and applicable law, HR normally considers:
 
 1. Available **Casual Leave (CL)**;
-2. Available **Annual/Earned Leave (AL/EL)**; or
+2. Available **Annual/Earned Leave (AL/EL)**, **only after the employee has completed one year of continuous employment**; or
 3. **Leave Without Pay (LWP)** or another lawful, approved arrangement if no eligible paid balance remains.
 
 An approved CL or AL day used after SL is exhausted **is deducted from the leave category actually approved**, not from an exhausted SL balance. HR must communicate the classification and resulting balances clearly. A genuine medical absence is not automatically misconduct.
@@ -260,7 +260,7 @@ A rejected leave request does not become approved simply because an employee sta
 
 **After the 3-day probationary CL allowance has been used:** A further absence that is not covered by another legally or contractually available paid-leave entitlement will ordinarily be reviewed as **Leave Without Pay (LWP)**. The employee should explain the reason to HR. Management may review the circumstances—including a genuine emergency or illness—and decide whether an additional discretionary paid exception or other lawful arrangement is appropriate. No such exception is automatic, and HR must communicate the decision.
 
-Employees do not receive an additional or duplicate annual-leave allocation through probation. An employee who has completed probation but not one year of service may use an otherwise available company-granted AL balance, but is not eligible for Blinto's proposed **advance AL** facility until completing one year of service.
+Employees do not receive an additional or duplicate annual-leave allocation through probation. **No employee may take Annual/Earned Leave or Advance Annual Leave before completing one year of continuous employment**, including employees who have completed probation or received confirmation. Any first-year HRMS accrual or projected allocation is not available for taking leave before the service anniversary. Applicable stronger statutory or binding contractual entitlements remain protected.
 
 HR records the leave reason, balance used, applicable paid entitlement and any management decision. Unpaid time and payroll deductions must be handled only where legally permitted. A genuine medical or emergency absence must not automatically be treated as misconduct.
 

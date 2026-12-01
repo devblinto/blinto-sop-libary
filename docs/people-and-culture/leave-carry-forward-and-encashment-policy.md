@@ -5,7 +5,7 @@ department: People & Culture
 owner: People & Culture
 status: approved
 version: 1.0
-last_reviewed: 2026-11-12
+last_reviewed: 2026-12-01
 review_cycle: 6-months
 tags:
   - annual-leave
@@ -36,9 +36,7 @@ The Leave & Time-Off Policy governs leave entitlement, applications and ordinary
 
 Only confirmed employees who have completed **at least one year of continuous employment** and have an eligible accrued and unused AL/EL balance may request voluntary annual encashment under this policy. **No employee may voluntarily encash company-granted or accrued annual leave before completing one year, including an employee who resigns before completing one year.** Employees leaving Blinto remain entitled to payment of any unused annual leave that is independently payable under applicable law or a binding employment term. Confirmation status does not remove rights that apply under law or binding employment terms, including for employees on probation.
 
-Blinto's Leave & Time-Off Policy v1.7 uses **14 working days** as the ordinary annual planning baseline, prorated where relevant for new joiners. For eligible adult workers in a commercial establishment, section 117 of the Bangladesh Labour Act provides earned leave at **one day for every 18 qualifying days worked** after the applicable one-year continuous-service requirement. The higher applicable statutory, contractual or approved entitlement must be preserved. HR must distinguish the company's working-day allocation from the statutory leave calculation, including the treatment of intervening holidays under section 117(3).
-
-Employees who complete probation before one year of service may use an available company-granted annual leave balance as **paid time off only** under the Leave & Time-Off Policy. **Any remaining first-year company-granted or company-recorded accrued days are not cashable under Blinto's discretionary scheme before the one-year service anniversary, including at resignation or other separation.** This rule does not cancel a legal or already-binding contractual payment entitlement. There is no duplicate allocation during probation. The separate three-day probationary casual leave allowance is not an annual leave balance and cannot be voluntarily encashed.
+Blinto's Leave & Time-Off Policy v1.7 uses **14 working days** as the ordinary annual planning baseline. **Employees must complete one year of continuous employment before taking Annual/Earned Leave; probation confirmation alone does not qualify them to take it.** For eligible adult workers in a commercial establishment, section 117 of the Bangladesh Labour Act provides earned leave at **one day for every 18 qualifying days worked** after the applicable one-year continuous-service requirement. The higher applicable statutory, contractual or approved entitlement must be preserved. HR must distinguish the company's working-day allocation from the statutory leave calculation, including the treatment of intervening holidays under section 117(3).
 
 ## Carrying Leave Forward
 
@@ -91,7 +89,7 @@ If employment ends before the advance has been earned, HR and Finance reconcile 
 
 ## Unused Leave When Employment Ends
 
-**If employment ends before one year:** **No cash encashment is payable under Blinto's discretionary policy for unused first-year company-granted or company-recorded accrued annual leave**, even when an employee resigns before the one-year anniversary. First-year leave may be taken as paid time off where approved but does not thereby become a company cash benefit. This exclusion cannot defeat any payment required by applicable law or an already-binding employment term.
+**If employment ends before one year:** **No cash encashment is payable under Blinto's discretionary policy for unused first-year company-granted or company-recorded accrued annual leave**, even when an employee resigns before the one-year anniversary. An HRMS-recorded first-year accrued or projected AL balance does not permit the employee to take Annual Leave before completing one year of employment. This exclusion cannot defeat any payment required by applicable law or an already-binding employment term.
 
 **If employment ends after one year:** On resignation, termination, retirement or other separation, Blinto pays **100% of legally or contractually payable unused earned annual leave**, including eligible carried-forward leave and current-period earned leave. HR verifies the balance at the effective separation date, taking into account leave taken, prior encashments, protected carry-forward and any corrections.
 
