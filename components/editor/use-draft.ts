@@ -2,18 +2,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveDraft } from "@/app/actions";
 import type { Patch } from "@/server/workflow";
-import { useApp } from "../app-context";
 
 export type DraftText = { title: string; html: string; type: "sop" | "policy"; deptId: string | null; support: string[]; tags: string[]; summary: string };
-export type SaveState = "idle" | "pending" | "saved" | "offline" | "conflict" | "error";
+export type SaveState = "idle" | "pending" | "saved" | "offline" | "stopped" | "error";
 const localKey = (id: string) => `sop-unsaved:${id}`;
 export type LocalCopy = { rv: number; at: string; title: string; html: string };
 export const clock = () => new Date().toTimeString().slice(0, 5);
 
 /** The draft being written: saved a second after you stop, with a copy on this device until the save arrives. */
-export function useDraft(id: string, start: DraftText, startRv: number, untouched: boolean) {
-  const { toast } = useApp(), [draft, setDraft] = useState(start), [status, setStatus] = useState<SaveState>("idle"), [savedAt, setSavedAt] = useState(""), [conflict, setConflict] = useState(false);
-  const q = useRef({ patch: {} as Patch, rv: startRv, busy: null as Promise<boolean> | null, timer: 0, stopped: false, changed: !untouched, alive: true, now: start, collect: () => {} });
+export function useDraft(id: string, start: DraftText, startRv: number) {
+  const [draft, setDraft] = useState(start), [status, setStatus] = useState<SaveState>("idle"), [savedAt, setSavedAt] = useState("");
+  /** Why nothing more can be saved, once that's so. */
+  const [problem, setProblem] = useState("");
+  const q = useRef({ patch: {} as Patch, rv: startRv, busy: null as Promise<boolean> | null, timer: 0, stopped: false, alive: true, now: start, collect: () => {} });
 
   const flush = useCallback(async (): Promise<boolean> => {
     const s = q.current;
@@ -34,19 +35,18 @@ export function useDraft(id: string, start: DraftText, startRv: number, untouche
         return true;
       }
       s.patch = { ...patch, ...s.patch };
-      if (r?.ok) { s.stopped = true; setStatus("conflict"); setConflict(true); }
-      else if (r && r.code !== "error") { s.stopped = true; setStatus("error"); toast(r.error); }
+      if (r?.ok) { s.stopped = true; setStatus("stopped"); setProblem("It was changed in another tab, window or device. Reload to continue."); }
+      else if (r && r.code !== "error") { s.stopped = true; setStatus("stopped"); setProblem(r.error); }
       else { setStatus(navigator.onLine ? "error" : "offline"); s.timer = window.setTimeout(() => void flush(), 5000); }
       return false;
     })();
     const ok = await s.busy;
     s.busy = null;
     return ok;
-  }, [id, toast]);
+  }, [id]);
 
   const change = useCallback((patch: Partial<DraftText>, wait = 1000) => {
     const s = q.current;
-    s.changed = true;
     s.now = { ...s.now, ...patch };
     setDraft(s.now);
     if (s.stopped) return;
@@ -58,26 +58,29 @@ export function useDraft(id: string, start: DraftText, startRv: number, untouche
   }, [id, flush]);
 
   /** No more saving: the draft has been sent or discarded. */
-  const stop = useCallback(() => { const s = q.current; clearTimeout(s.timer); s.stopped = true; s.changed = true; s.patch = {}; try { localStorage.removeItem(localKey(id)); } catch { /* storage off */ } }, [id]);
+  const stop = useCallback(() => { const s = q.current; clearTimeout(s.timer); s.stopped = true; s.patch = {}; try { localStorage.removeItem(localKey(id)); } catch { /* storage off */ } }, [id]);
 
-  // On leaving: save what's left, or let go of an update that was opened and not changed.
+  // On leaving: save what's left. Before a reload asks for the page again, if the browser says so in time.
   useEffect(() => {
     const s = q.current;
     s.alive = true;
     const last = () => {
       s.collect();
-      const left = !s.stopped && Object.keys(s.patch).length > 0;
-      if (!left && (s.changed || s.busy)) return;
-      const body = JSON.stringify(left ? { patch: s.patch, rv: s.rv } : {});
-      if (left) s.patch = {};
+      if (s.stopped || !Object.keys(s.patch).length) return;
+      clearTimeout(s.timer);
+      const body = JSON.stringify({ patch: s.patch, rv: s.rv });
+      s.patch = {};
+      s.rv++; // the page may stay open after all
       void fetch(`/api/drafts/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 60_000 }).catch(() => {});
     };
     const online = () => { if (Object.keys(s.patch).length) void flush(); }, offline = () => setStatus("offline");
+    addEventListener("beforeunload", last);
     addEventListener("pagehide", last);
     addEventListener("online", online);
     addEventListener("offline", offline);
     return () => {
       s.alive = false;
+      removeEventListener("beforeunload", last);
       removeEventListener("pagehide", last);
       removeEventListener("online", online);
       removeEventListener("offline", offline);
@@ -89,7 +92,7 @@ export function useDraft(id: string, start: DraftText, startRv: number, untouche
 
   /** What the canvas has written since it was last read. */
   const onCollect = useCallback((f: () => void) => { q.current.collect = f; }, []);
-  return { draft, change, flush, stop, status, savedAt, conflict, onCollect };
+  return { draft, change, flush, stop, status, savedAt, problem, onCollect };
 }
 export function localCopy(id: string, rv: number, saved: { title: string; html: string }): LocalCopy | null {
   try {

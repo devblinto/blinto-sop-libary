@@ -33,7 +33,9 @@ export class Work {
   }
   needOwner() { if (!this.org.isOwner(this.me.id)) throw new Refused("Only the owner can do this.", "denied"); }
 
+  /** Reads an SOP and holds it until this change is done, so an autosave can't slip in between. */
   async rev(id: string): Promise<Rev> {
+    await this.tx.execute(sql`select 1 from revisions where id = ${id} for update`);
     const r = await getRev(this.tx, id);
     if (!r) throw new Refused("We can't find that SOP. It may have been discarded.", "missing");
     return r;

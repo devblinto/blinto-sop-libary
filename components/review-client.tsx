@@ -18,7 +18,7 @@ export function ApprovalRow({ href, children }: { href: string; children: ReactN
   return <tr className="rowlink" onClick={(e) => { if (!(e.target as Element).closest("a,button")) router.push(href); }}>{children}</tr>;
 }
 
-type R = { id: string; title: string; isUpdate: boolean; author: string; approver: string; homeDept: string; state: RevState; waited: number; next: string; now: string | null };
+type R = { id: string; seen: string; title: string; isUpdate: boolean; author: string; approver: string; homeDept: string; state: RevState; waited: number; next: string; now: string | null };
 type Decided = Result<{ done: string; next: { id: string; title: string; left: number } | null }>;
 export function Review({ r, as, mine, tab: startTab, html, details, log, sent }: {
   r: R; as: "" | "lm" | "final" | "behalf"; mine: boolean; tab: "text" | "details"; html: string; details: ReactNode; sent: string;
@@ -33,8 +33,8 @@ export function Review({ r, as, mine, tab: startTab, html, details, log, sent }:
   async function decide() {
     const t = text.trim();
     if (ask !== "approve" && t.length < 10) return setError(!t ? (ask === "changes" ? `Say what ${r.author} should change.` : `Give a reason. ${r.author} will see it.`) : `Add a little more detail, at least 10 characters, so ${r.author} knows what to do.`);
-    const call: Promise<Decided> = ask === "approve" ? approve(r.id, t) : ask === "changes" ? requestChanges(r.id, t) : rejectSop(r.id, t);
-    const done = await run(call, (e, code) => { if (code === "decided") { setAsk(null); toast(e); router.refresh(); } else setError(e); });
+    const call: Promise<Decided> = ask === "approve" ? approve(r.id, r.seen, t) : ask === "changes" ? requestChanges(r.id, r.seen, t) : rejectSop(r.id, r.seen, t);
+    const done = await run(call, (e, code) => { if (code === "decided" || code === "changed") { setAsk(null); toast(e); router.refresh(); } else setError(e); });
     if (!done) return;
     setAsk(null);
     // Straight on to the next SOP, saying what just happened.

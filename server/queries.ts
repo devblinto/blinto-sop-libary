@@ -2,7 +2,9 @@ import { and, desc, eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { DocMeta, Directory, Invite, Note, Rev } from "@/lib/types";
 import type { CheckContext, TitleRow } from "@/lib/checks";
+import { isEditable } from "@/lib/labels";
 import type { Org } from "@/lib/org";
+import { titleOf } from "@/lib/text";
 import { normStyles } from "@/lib/styles";
 import type { Db } from "./db";
 import { departments, documents, invites, notifications, people, revisions, settings } from "./db/schema";
@@ -58,7 +60,8 @@ export async function queueFor(db: Db, org: Org, pid: string) {
 }
 
 const live = alias(revisions, "live"), open = alias(revisions, "open");
-export async function listDocs(db: Db): Promise<DocMeta[]> {
+/** forId: whose open updates to include. Nobody is told about other people's here. */
+export async function listDocs(db: Db, forId?: string): Promise<DocMeta[]> {
   const rows = await db.select({
     slug: documents.slug, ownerId: documents.authorId, revId: live.id, title: live.title, type: live.type, deptId: live.deptId, support: live.support, tags: live.tags,
     version: live.version, excerpt: live.excerpt, summary: live.summary, publishedAt: live.publishedAt,
@@ -69,17 +72,18 @@ export async function listDocs(db: Db): Promise<DocMeta[]> {
     .leftJoin(open, and(eq(open.slug, documents.slug), inArray(open.state, ["draft", "changes", "pending-lm", "pending-final"]), eq(open.untouched, false)))
     .orderBy(live.title);
   return rows.map(({ openId, openState, openAuthor, publishedAt, version, deptId, ...r }) => ({
-    ...r, deptId: deptId!, version: version!, publishedAt: iso(publishedAt)!, open: openId ? { id: openId, state: openState!, authorId: openAuthor! } : null,
+    ...r, deptId: deptId!, version: version!, publishedAt: iso(publishedAt)!, open: openId && openAuthor === forId ? { id: openId, state: openState!, authorId: openAuthor! } : null,
   }));
 }
 
-export async function takenTitles(db: Db): Promise<TitleRow[]> {
+/** Titles that are taken. Those in review are private, so only the server's own check asks for them. */
+export async function takenTitles(db: Db, inReview = false): Promise<TitleRow[]> {
   return db.select({ id: revisions.id, slug: revisions.slug, title: revisions.title, state: revisions.state }).from(revisions)
-    .where(inArray(revisions.state, ["published", "pending-lm", "pending-final"]));
+    .where(inArray(revisions.state, inReview ? ["published", "pending-lm", "pending-final"] : ["published"]));
 }
 /** Everything the checks need to know about a draft besides the draft itself. */
-export async function checkContext(db: Db, org: Org, r: Rev): Promise<CheckContext> {
-  const titles = await takenTitles(db);
+export async function checkContext(db: Db, org: Org, r: Rev, inReview = false): Promise<CheckContext> {
+  const titles = await takenTitles(db, inReview);
   const [base] = r.baseId ? await db.select({ html: revisions.html, title: revisions.title }).from(revisions).where(eq(revisions.id, r.baseId)) : [];
   const [asked] = await db.select({ print: revisions.askedPrint }).from(revisions).where(eq(revisions.id, r.id));
   return { titles, base: base ?? null, asked: r.state === "changes" && asked?.print ? { print: asked.print, by: org.name(r.decision?.by) } : null };
@@ -103,16 +107,21 @@ export async function listInvites(db: Db): Promise<Invite[]> {
   return rows.map((i) => ({ id: i.id, email: i.email, deptId: i.deptId, at: iso(i.createdAt)! }));
 }
 export async function emailsOf(db: Db) {
-  return Object.fromEntries((await db.select({ id: people.id, email: people.email }).from(people)).map((p) => [p.id, p.email]));
+  return Object.fromEntries((await db.select({ id: people.id, email: people.email }).from(people).where(eq(people.active, true))).map((p) => [p.id, p.email]));
 }
-/** For Settings > SOP authors: live SOPs, new SOPs in review, and the owner's own drafts. Other people's drafts stay private. */
-export async function authorRows(db: Db, ownerId: string) {
+export type AuthorRow = { id: string; title: string; ownerId: string; deptId: string | null; state: Rev["state"]; href: string };
+/** For Settings > SOP authors: live SOPs, new SOPs in review, and the owner's own drafts. Other people's drafts stay private,
+    and so does what's in an SOP the owner can't open. */
+export async function authorRows(db: Db, org: Org, ownerId: string): Promise<AuthorRow[]> {
   const rows = await selectRevs(db).where(and(eq(revisions.untouched, false), or(
     eq(revisions.state, "published"),
     and(sql`${revisions.slug} is null`, inArray(revisions.state, ["pending-lm", "pending-final"])),
     and(sql`${revisions.slug} is null`, inArray(revisions.state, ["draft", "changes"]), or(eq(revisions.authorId, ownerId), eq(revisions.addedBy, ownerId))),
   )));
-  return rows.map(toRev).sort((a, b) => a.title.localeCompare(b.title));
+  return rows.map(toRev).sort((a, b) => a.title.localeCompare(b.title)).map((r) => ({
+    id: r.id, title: titleOf(r), ownerId: r.ownerId, deptId: r.deptId, state: r.state,
+    href: r.state === "published" ? `/sop/${r.slug}` : isEditable(r.state) && r.authorId === ownerId ? `/edit/${r.id}` : org.canView(ownerId, r) ? `/review/${r.id}` : "",
+  }));
 }
 /** How much each department holds, for Settings > Departments. */
 export async function deptUse(db: Db) {

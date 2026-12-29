@@ -1,9 +1,9 @@
 // The owner's settings: who can sign in, what they can do, and the departments. (Product owner, 29 Dec 2026.)
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { ACCESS, isEditable } from "@/lib/labels";
 import { checkStyles, normStyles } from "@/lib/styles";
 import { cleanEmail, nameFromEmail, plural, slugify, squash, validEmail } from "@/lib/text";
-import type { Access, ReadingStyles, Rev, Route } from "@/lib/types";
+import type { Access, ReadingStyles, Rev } from "@/lib/types";
 import { departments, documents, invites, people, revisions, sessions, settings } from "./db/schema";
 import { toRev } from "./queries";
 import { Refused, newId, type Work } from "./work";
@@ -71,23 +71,26 @@ export async function personForSignIn(w: Work, googleEmail: string, googleName: 
 }
 
 /* ---------- Moving SOPs that are waiting ---------- */
-async function waitingFor(w: Work, homeDeptId: string): Promise<Rev[]> {
-  const rows = await w.tx.select().from(revisions).leftJoin(documents, eq(documents.slug, revisions.slug)).where(and(eq(revisions.state, "pending-lm"), eq(revisions.homeDeptId, homeDeptId)));
+const waitingFor = (w: Work, homeDeptId: string) => waiting(w, and(eq(revisions.state, "pending-lm"), eq(revisions.homeDeptId, homeDeptId)));
+async function waiting(w: Work, which: SQL | undefined): Promise<Rev[]> {
+  const rows = await w.tx.select().from(revisions).leftJoin(documents, eq(documents.slug, revisions.slug)).where(which);
   return rows.map((x) => toRev({ ...x.revisions, docAuthor: x.documents?.authorId ?? null }));
 }
-/** Gives a waiting SOP to a new approver. Nobody approves their own, so then it goes up to the CEO. */
-async function moveTo(w: Work, r: Rev, leadId: string | null, homeDeptId: string, was: string) {
-  const own = leadId === r.authorId, ceo = w.org.ceo!.id;
-  const to: Route = leadId && !own ? { kind: "lm", approverId: leadId, reason: w.org.isCEO(leadId) ? "ceo-is-lead" : "line-manager", homeDeptId } : { kind: "final", approverId: ceo, reason: own ? "author-is-lead" : "no-lead", homeDeptId };
-  await w.setRev(r.id, { approverId: to.approverId, reason: to.reason, homeDeptId, state: to.kind === "lm" ? "pending-lm" : "pending-final" });
-  if (to.approverId !== r.approverId) await w.notify(to.approverId, { kind: "action", icon: "tasks", title: "Moved to you for approval", text: `${r.title} was waiting for ${was}.`, link: `/review/${r.id}`, action: "Review", rev: r.id, needs: "review" });
+/** Sends a waiting SOP to whoever approves it now, by the same rules as when it's first sent. */
+async function reroute(w: Work, r: Rev, was: string) {
+  const to = w.org.routeFor(r.authorId, r.addedBy);
+  if (to.kind === "direct" || (to.approverId === r.approverId && to.homeDeptId === r.homeDeptId && to.reason === r.reason)) return;
+  await w.setRev(r.id, { approverId: to.approverId, reason: to.reason, homeDeptId: to.homeDeptId, state: to.kind === "lm" ? "pending-lm" : "pending-final" });
+  if (to.approverId === r.approverId) return;
+  await w.tx.update(revisions).set({ notices: {} }).where(eq(revisions.id, r.id)); // reminders start again for the new approver
+  await w.notify(to.approverId, { kind: "action", icon: "tasks", title: "Moved to you for approval", text: `${r.title} was waiting for ${was}.`, link: `/review/${r.id}`, action: "Review", rev: r.id, needs: "review" });
 }
 async function setLead(w: Work, deptId: string, pid: string | null) {
   const d = needDept(w, deptId), before = d.leadId;
   if (before === pid) return;
   await w.tx.update(departments).set({ leadId: pid }).where(eq(departments.id, deptId));
   await w.reload();
-  for (const r of await waitingFor(w, deptId)) await moveTo(w, r, pid, deptId, before ? w.org.name(before) : "a line manager");
+  for (const r of await waitingFor(w, deptId)) await reroute(w, r, before ? w.org.name(before) : "a line manager");
   await w.log("Changed line manager", d.name, `${before ? w.org.name(before) : "None"} -> ${pid ? w.org.name(pid) : "None"}`);
 }
 /** A department has one line manager, so a new one takes over, and both are told. */
@@ -115,6 +118,8 @@ export async function setAccess(w: Work, pid: string, deptId: string, access: Ac
   if (lead && !keeps) await giveLead(w, deptId, pid);
   else if (access !== "owner") await w.notify(pid, { icon: "team", title: "Your department or role changed", text: `${ACCESS[access]}, ${d.name}.`, link: "/" });
   await w.reload();
+  // Their own SOPs that are waiting follow their new department and role.
+  for (const r of await waiting(w, and(eq(revisions.authorId, pid), inArray(revisions.state, ["pending-lm", "pending-final"])))) await reroute(w, r, w.org.name(r.approverId));
   await w.log("Changed department or role", p.name, `${was} -> ${w.org.accessLabel(w.org.person(pid)!)}, ${d.name}`);
 }
 /** There is one owner. The one before stays the CEO, or becomes an Admin. */
@@ -176,12 +181,13 @@ export async function removeDept(w: Work, id: string, toId: string | null) {
     || (await count(w.tx.select({ id: revisions.id }).from(revisions).where(sql`${revisions.deptId} = ${id} or ${revisions.homeDeptId} = ${id}`).limit(1)));
   if (used && !to) throw new Refused("Choose a department.");
 
-  const moved = w.org.people.filter((p) => p.active && p.deptId === id), waiting = await waitingFor(w, id);
+  const moved = w.org.people.filter((p) => p.active && p.deptId === id), inReview = await waitingFor(w, id);
   if (to) {
     await w.tx.update(people).set({ deptId: to.id }).where(eq(people.deptId, id));
     await w.tx.update(invites).set({ deptId: to.id }).where(eq(invites.deptId, id));
     await w.tx.update(revisions).set({ homeDeptId: to.id }).where(eq(revisions.homeDeptId, id));
-    for (const r of waiting) await moveTo(w, r, to.leadId, to.id, r.approverId ? w.org.name(r.approverId) : "a line manager");
+    await w.reload();
+    for (const r of inReview) await reroute(w, r, w.org.name(r.approverId));
     await w.tx.update(revisions).set({ deptId: to.id }).where(eq(revisions.deptId, id));
   }
   // "Also applies to" follows, without naming a department twice or the SOP's own.

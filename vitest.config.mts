@@ -5,5 +5,5 @@ const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   // "server-only" throws outside Next.js, which is its job. Tests run server code directly.
   resolve: { alias: { "@": at("."), "server-only": at("./tests/server-only.ts") } },
-  test: { include: ["tests/**/*.test.ts"], testTimeout: 30_000, hookTimeout: 60_000 },
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 10_000, hookTimeout: 20_000 },
 });

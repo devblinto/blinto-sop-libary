@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { listDocs, queueFor, versionsOf, myRevs } from "@/server/queries";
-import { approve, createDraft, discard, proposeUpdate, reject, releaseUntouched, reportProblem, requestChanges, runTimers, saveDraft, setAuthor, submit, withdraw } from "@/server/workflow";
+import { approve, createDraft, discard, proposeUpdate, reject, reportProblem, requestChanges, runTimers, saveDraft, setAuthor, submit, withdraw } from "@/server/workflow";
 import { removePerson, setAccess } from "@/server/people";
 import { makeOrg } from "@/lib/org";
 import { loadDirectory } from "@/server/queries";
@@ -108,14 +108,27 @@ describe("an update", () => {
   it("doesn't hold the SOP while it's unchanged", async () => {
     const a = await L.as("ann", (w) => proposeUpdate(w, "office-hours"));
     expect(await myRevs(L.db, "ann")).toEqual([]);
-    expect((await listDocs(L.db))[0].open).toBeNull();
+    expect((await listDocs(L.db, "ann"))[0].open).toBeNull();
     const b = await L.as("bob", (w) => proposeUpdate(w, "office-hours"));
     expect(b.blocked).toBeUndefined();
     expect(b.id).not.toBe(a.id);
-    await releaseUntouched(L.db, "ann", b.id);
-    expect(await L.rev(b.id)).toBeTruthy();
-    await releaseUntouched(L.db, "bob", b.id);
-    expect(await L.rev(b.id)).toBeNull();
+    await expect(L.save("bob", b.id, { summary: "Mine now, thanks." })).resolves.toEqual({ rv: 2 });
+    expect((await listDocs(L.db, "bob"))[0].open).toMatchObject({ id: b.id });
+    expect((await listDocs(L.db, "ann"))[0].open).toBeNull();
+    await expect(saveDraft(L.db, "ann", a.id, { title: "Too late" }, 1)).rejects.toThrow("isn't there any more");
+  });
+  it("can be opened again after discarding it unchanged", async () => {
+    const a = await L.as("ann", (w) => proposeUpdate(w, "office-hours"));
+    await L.as("ann", (w) => discard(w, a.id));
+    const b = await L.as("ann", (w) => proposeUpdate(w, "office-hours"));
+    expect((await L.rev(b.id)).state).toBe("draft");
+  });
+  it("is for people in the department on the day it's sent, too", async () => {
+    const { id } = await L.as("ann", (w) => proposeUpdate(w, "office-hours"));
+    await L.save("ann", id, { html: BODY + "<p>New.</p>", summary: "Adds a new line." });
+    await L.as("siam", (w) => setAccess(w, "ann", "des", "employee"));
+    await expect(L.as("ann", (w) => submit(w, id))).rejects.toThrow("not in the department");
+    expect((await L.as("bob", (w) => proposeUpdate(w, "office-hours"))).blocked).toBeUndefined();
   });
   it("counts past 1.9", async () => {
     for (let i = 1; i <= 10; i++) {
@@ -128,7 +141,38 @@ describe("an update", () => {
   });
 });
 
+describe("deciding", () => {
+  it("only counts for the version on the approver's screen", async () => {
+    const seen = (await L.send("ann", "Code review")).submittedAt!, id = (await myRevs(L.db, "ann"))[0].id;
+    await L.as("ann", (w) => withdraw(w, id));
+    await L.save("ann", id, { html: BODY + "<p>Everyone gets a 50% raise.</p>" });
+    await L.as("ann", (w) => submit(w, id), later(1));
+    for (const decide of [approve, requestChanges, reject]) await expect(L.as("lead", (w) => decide(w, id, "A good enough reason.", seen), later(1))).rejects.toThrow("changed this since you opened it");
+    const again = (await L.rev(id)).submittedAt!;
+    await L.as("lead", (w) => approve(w, id, "", again), later(1));
+  });
+  it("doesn't send an SOP back to someone who has left", async () => {
+    const r = await L.send("ann", "Code review");
+    await L.as("siam", (w) => removePerson(w, "ann"));
+    await expect(L.as("lead", (w) => requestChanges(w, r.id, "Please add who reviews."))).rejects.toThrow("Ann Dev has left");
+    await L.as("lead", (w) => approve(w, r.id));
+  });
+  it("goes to the CEO when the line manager wrote it, even under another name", async () => {
+    const r = await L.send("lead", "Hotfix process");
+    await L.as("siam", (w) => setAuthor(w, [r.id], "ann"));
+    expect(await L.rev(r.id)).toMatchObject({ authorId: "ann", addedBy: "lead", approverId: "siam" });
+    await expect(L.as("lead", (w) => approve(w, r.id))).rejects.toThrow("can't decide");
+  });
+});
+
 describe("autosave", () => {
+  it("takes the same save twice, and asks again when a department is gone", async () => {
+    const id = await L.as("ann", (w) => createDraft(w, { source: "blank", title: "Draft" }));
+    await saveDraft(L.db, "ann", id, { title: "One", html: "<p>Hi &amp; bye</p>" }, 1);
+    expect(await saveDraft(L.db, "ann", id, { title: "One", html: "<p>Hi &amp; bye</p>" }, 1)).toEqual({ rv: 2 });
+    await saveDraft(L.db, "ann", id, { deptId: "gone" }, 2);
+    expect((await L.rev(id)).deptId).toBeNull();
+  });
   it("catches a change made in another tab, and other people", async () => {
     const id = await L.as("ann", (w) => createDraft(w, { source: "blank", title: "Draft" }));
     expect(await saveDraft(L.db, "ann", id, { title: "One" }, 1)).toEqual({ rv: 2 });
@@ -188,7 +232,7 @@ describe("inbox", () => {
 describe("changing the author", () => {
   it("keeps a published SOP live and moves a waiting one to the new author's approver", async () => {
     await L.send("siam", "Office hours");
-    const pub = (await listDocs(L.db))[0].revId, wait = await L.send("lead", "Hotfix process");
+    const pub = (await listDocs(L.db))[0].revId, wait = await L.send("zoe", "Hotfix process");
     await expect(L.as("ann", (w) => setAuthor(w, [pub], "ann"))).rejects.toThrow("Only the owner");
     expect(await L.as("siam", (w) => setAuthor(w, [pub, wait.id], "ann"))).toBe(2);
     expect(await L.rev(pub)).toMatchObject({ state: "published", authorId: "ann", ownerId: "ann", addedBy: "siam" });

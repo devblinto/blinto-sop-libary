@@ -26,7 +26,7 @@ type Props = { rev: Rev; html: string; context: CheckContext; sops: Sop[]; liveV
 /** Write, Details, Preview and Submit, for a draft, an update, or an SOP sent back for changes. */
 export function Editor({ rev, html, context, sops, liveVersion, imported }: Props) {
   const router = useRouter(), { org, me, toast } = useApp(), { run, busy } = useAction(), asked = useSearchParams().get("step"), step: StepId = STEPS.some((s) => s[0] === asked) ? (asked as StepId) : "write", at = STEPS.findIndex((s) => s[0] === step);
-  const D = useDraft(rev.id, { title: rev.title, html, type: rev.type, deptId: rev.deptId, support: rev.support, tags: rev.tags, summary: rev.summary }, rev.rv, rev.untouched);
+  const D = useDraft(rev.id, { title: rev.title, html, type: rev.type, deptId: rev.deptId, support: rev.support, tags: rev.tags, summary: rev.summary }, rev.rv);
   const { draft, change, flush } = D, [seen, setSeen] = useState(rev.state === "changes" ? 3 : at), [confirm, setConfirm] = useState<"discard" | "publish" | null>(null), [note, setNote] = useState(""), [noteErr, setNoteErr] = useState(""), [flash, setFlash] = useState(false), [errors, setErrors] = useState<Partial<Record<"title" | "dept" | "summary", string>>>({}), [said, setSaid] = useState("");
   const bar = useRef<HTMLDivElement>(null), title = titleOf(draft), isUpdate = rev.source === "update", resub = rev.state === "changes", version = liveVersion ? bump(liveVersion) : "1.0";
 
@@ -47,7 +47,8 @@ export function Editor({ rev, html, context, sops, liveVersion, imported }: Prop
   async function next() {
     const to = STEPS[at + 1][0];
     if (step === "details" && !detailsOk()) return;
-    if (await flush() || !D.conflict) goTo(to);
+    void flush();
+    goTo(to);
   }
   /** Details have to be right before Preview. Problems in the text only block sending. */
   function detailsOk() {
@@ -85,7 +86,7 @@ export function Editor({ rev, html, context, sops, liveVersion, imported }: Prop
     setConfirm(null);
   }
 
-  const status = { idle: `Saved${rel(rev.updatedAt, org.today, true) === "today" ? "" : ` ${rel(rev.updatedAt, org.today, true)}`}`, pending: "Saving…", saved: `Saved ${D.savedAt}`, offline: "Offline. Changes are kept on this device.", conflict: "Not saved", error: "Not saved yet. Trying again…" }[D.status];
+  const status = { idle: `Saved${rel(rev.updatedAt, org.today, true) === "today" ? "" : ` ${rel(rev.updatedAt, org.today, true)}`}`, pending: "Saving…", saved: `Saved ${D.savedAt}`, offline: "Offline. Changes are kept on this device.", stopped: "Not saved", error: "Not saved yet. Trying again…" }[D.status];
   const askedBy = rev.decision?.action === "changes" ? rev.decision : null, nextStep = STEPS[at + 1];
   const checksCard = <div className="edchk"><ChecksCard checks={checks} here={step} onFix={goTo} flash={flash} /></div>, preview = step === "preview" || step === "submit" ? <SopPreview r={shown} html={stripMarkers(draft.html)} version={version} /> : null;
   return (
@@ -124,7 +125,7 @@ export function Editor({ rev, html, context, sops, liveVersion, imported }: Prop
       </div>
       {confirm === "discard" && <Confirm title="Discard this draft?" ok="Discard draft" danger busy={busy} onOk={() => void discard()} onClose={() => setConfirm(null)}><p className="dlg-intro">{isUpdate ? "Your changes are deleted. The live version isn’t affected." : `${title} is removed from My SOPs.`} You can’t undo this.</p></Confirm>}
       {confirm === "publish" && <Confirm title="Publish now?" ok="Publish now" busy={busy} onOk={() => void submit()} onClose={() => setConfirm(null)}><p className="dlg-intro">{org.routeSentence(org.routeFor(me.id))}</p><p className="dlg-intro">{title} goes live as version {version} straight away, and everyone at Blinto can read it.</p></Confirm>}
-      {D.conflict && <Conflict html={draft.html} />}
+      {D.problem && <Conflict why={D.problem} html={draft.html} />}
     </>
   );
 }
@@ -157,12 +158,13 @@ function Details({ draft, isUpdate, change, errors, dup }: { draft: DraftText; i
   );
 }
 
-function Conflict({ html }: { html: string }) {
+/** Saving had to stop. What's been written since is there to copy. */
+function Conflict({ why, html }: { why: string; html: string }) {
   const { toast } = useApp(), [text] = useState(() => { const d = document.querySelector<HTMLElement>("#ed"); if (d) return d.innerText.trim(); const b = new DOMParser().parseFromString(html, "text/html").body; return (b.textContent ?? "").trim(); });
   const reload = () => location.reload();
   return (
-    <Dialog wide className="econflict" title="This draft changed somewhere else" onClose={reload} foot={<><Btn onClick={async () => toast((await copyText(text)) ? "Copied. Paste it somewhere safe, then reload." : "Select the text and copy it yourself.")}>Copy my text</Btn><Btn variant="pri" onClick={reload}>Reload</Btn></>}>
-      <p className="dlg-intro">It was changed in another tab, window or device. Reload to continue. Your unsaved text is below so you can copy it.</p><label className="lab" htmlFor="ed-mine">Your unsaved text</label><textarea id="ed-mine" className="inp ecopy" readOnly value={text} />
+    <Dialog wide className="econflict" title="Your last changes couldn't be saved" onClose={reload} foot={<><Btn onClick={async () => toast((await copyText(text)) ? "Copied. Paste it somewhere safe, then reload." : "Select the text and copy it yourself.")}>Copy my text</Btn><Btn variant="pri" onClick={reload}>Reload</Btn></>}>
+      <p className="dlg-intro">{why} Your text is below, so you can copy it.</p><label className="lab" htmlFor="ed-mine">Your unsaved text</label><textarea id="ed-mine" className="inp ecopy" readOnly value={text} />
     </Dialog>
   );
 }

@@ -62,15 +62,14 @@ export function NewSop({ type, titles }: { type: DocType; titles: TitleRow[] }) 
     if (made) router.push(`/edit/${made.data}`);
   }
   const drop = (dt: DataTransfer) => { const f = dt.files[0]; if (f) void upload(f); else paste(dt.getData("text/html"), dt.getData("text/plain")); };
-  const live = dup?.state === "published" && dup.slug ? dup : null;
+  const live = dup?.slug ? dup : null;
 
   return (
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { if (!e.defaultPrevented && e.dataTransfer.files.length) { e.preventDefault(); drop(e.dataTransfer); } }}>
       <Crumb items={[["Home", "/"], [`New ${what}`]]} />
       <div className="head"><div><h1>New {what}</h1></div></div>
       <div className="ntitle"><TextField label="Title" value={title} onValue={setTitle} maxLength={120} autoComplete="off" />
-        <div className="ndup" aria-live="polite">{live ? <Msg>An SOP called “{live.title}” already exists. <button type="button" className="link" onClick={() => propose({ slug: live.slug!, title: live.title, deptId: me.deptId ?? "", ownerId: "", version: "" })}>Propose an update to it instead?</button> Or keep going with a new SOP.</Msg>
-          : dup && <Msg>An SOP called “{dup.title}” is already in review. Choose a different title, or keep going and change it later.</Msg>}</div></div>
+        <div className="ndup" aria-live="polite">{live ? <Msg>An SOP called “{live.title}” already exists. <button type="button" className="link" onClick={() => propose({ slug: live.slug!, title: live.title, deptId: me.deptId ?? "", ownerId: "", version: "" })}>Propose an update to it instead?</button> Or keep going with a new SOP.</Msg> : null}</div></div>
       <h2 className="nh2" id="n-how">How do you want to start?</h2>
       <div className="nstart" role="group" aria-labelledby="n-how">
         <section className="card nchoice" aria-labelledby="np-h"><div className="nch-head"><span className="tile"><Icon name="document" /></span><div><h3 id="np-h">Paste from a document</h3></div></div>

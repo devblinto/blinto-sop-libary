@@ -28,7 +28,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   if (!r || r.state === "discarded") return <View name="edit"><div className="nf"><h1>We can’t find that draft</h1><p>It may have been discarded, or the link may be wrong.</p>{links(<><Link className="link" href="/mine">Go to My SOPs</Link> </>)}</div></View>;
 
   const mine = r.authorId === me.id, title = titleOf(r), html = org.canView(me.id, r) ? await getHtml(db, id) : "", docs = await docsNow(), live = r.slug ? docs.find((d) => d.slug === r.slug) : null;
-  const version = r.version ?? (live ? bump(live.version) : "1.0"), read = <div className="eread"><SopPreview r={r} html={stripMarkers(html)} version={version} /></div>;
+  const version = r.version ?? (live ? bump(live.version) : "1.0"), read = <div className="eread"><SopPreview r={{ title: r.title, type: r.type, deptId: r.deptId, ownerId: r.ownerId, source: r.source, summary: r.summary, state: r.state, publishedAt: r.publishedAt }} html={stripMarkers(html)} version={version} /></div>;
 
   if (!mine) {
     if (!html && !org.canView(me.id, r)) return <View name="edit"><div className="nf"><h1>You don’t have access to this draft</h1><p>Drafts are visible to their authors and approvers only.{live && " The published version is open to everyone."}</p>{links(live && <><Link className="link" href={`/sop/${r.slug}`}>Read the published version</Link> </>)}</div></View>;

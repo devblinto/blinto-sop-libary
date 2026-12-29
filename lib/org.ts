@@ -3,7 +3,7 @@ import { addDays, addMonths, dayOf, workDays } from "./dates";
 import type { Access, Directory, DocType, Person, Rev, Route } from "./types";
 
 /** The parts of a revision that decide who can see it and act on it. */
-export type RouteState = Pick<Rev, "authorId" | "state" | "approverId" | "submittedAt" | "homeDeptId" | "decision">;
+export type RouteState = Pick<Rev, "authorId" | "addedBy" | "state" | "approverId" | "submittedAt" | "homeDeptId" | "decision">;
 
 /** Questions about people, departments and approval, answered from one directory. Used on the server and in the browser. */
 export function makeOrg({ people, depts }: Directory, today: string) {
@@ -39,8 +39,9 @@ export function makeOrg({ people, depts }: Directory, today: string) {
   }
 
   /* An employee's SOP goes to their own line manager, whichever department it's filed under. A line manager's, an Admin's
-     and the owner's go to the CEO, and so does everyone's in a department without a line manager. The CEO publishes directly. */
-  function routeFor(authorId: string): Route {
+     and the owner's go to the CEO, and so does everyone's in a department without a line manager. The CEO publishes directly.
+     addedBy: who wrote it, if the owner has since changed its author. A line manager doesn't approve that one either. */
+  function routeFor(authorId: string, addedBy: string | null = null): Route {
     const homeDeptId = person(authorId)?.deptId ?? null, lead = dept(homeDeptId)?.leadId ?? null;
     if (isCEO(authorId)) return { kind: "direct", approverId: null, reason: "ceo-author", homeDeptId };
     const toCeo = (reason: Route["reason"]): Route => ({ kind: "final", approverId: ceo?.id ?? null, reason, homeDeptId });
@@ -48,6 +49,7 @@ export function makeOrg({ people, depts }: Directory, today: string) {
     if (isOwner(authorId)) return toCeo("author-is-owner");
     if (isAdmin(authorId)) return toCeo("author-is-admin");
     if (!lead) return toCeo("no-lead");
+    if (lead === addedBy && !isCEO(lead)) return toCeo("author-is-lead");
     return { kind: "lm", approverId: lead, reason: isCEO(lead) ? "ceo-is-lead" : "line-manager", homeDeptId };
   }
   function routeSentence(r: Route) {
@@ -69,7 +71,7 @@ export function makeOrg({ people, depts }: Directory, today: string) {
 
   /** How this person can decide on this SOP now, if at all. Never on their own work. */
   function actingAs(pid: string, r: RouteState): "" | "lm" | "final" | "behalf" {
-    if (!isPending(r.state) || r.authorId === pid) return "";
+    if (!isPending(r.state) || r.authorId === pid || (r.addedBy === pid && !isCEO(pid))) return "";
     if (r.approverId === pid) return r.state === "pending-final" ? "final" : "lm";
     return isCEO(pid) && isEscalated(r) ? "behalf" : "";
   }

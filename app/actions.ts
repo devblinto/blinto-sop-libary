@@ -62,14 +62,14 @@ async function next(w: Work, done: string) {
   const left = await queueFor(w.tx, w.org, w.me.id);
   return { done, next: left[0] ? { id: left[0].id, title: titleOf(left[0]), left: left.length } : null };
 }
-export async function approve(id: string, note: string) {
-  return act(async (w) => { const r = await flow.approve(w, str(id), str(note)); return next(w, `Published. ${r.title} is now version ${r.version}.`); });
+export async function approve(id: string, seen: string, note: string) {
+  return act(async (w) => { const r = await flow.approve(w, str(id), str(note), str(seen)); return next(w, `Published. ${r.title} is now version ${r.version}.`); });
 }
-export async function requestChanges(id: string, comment: string) {
-  return act(async (w) => { const r = await flow.requestChanges(w, str(id), str(comment)); return next(w, `Sent ${r.title} back to ${w.org.name(r.authorId)} with your note.`); });
+export async function requestChanges(id: string, seen: string, comment: string) {
+  return act(async (w) => { const r = await flow.requestChanges(w, str(id), str(comment), str(seen)); return next(w, `Sent ${r.title} back to ${w.org.name(r.authorId)} with your note.`); });
 }
-export async function rejectSop(id: string, why: string) {
-  return act(async (w) => { const r = await flow.reject(w, str(id), str(why)); return next(w, `Rejected ${r.title}. ${w.org.name(r.authorId)} has been told why.`); });
+export async function rejectSop(id: string, seen: string, why: string) {
+  return act(async (w) => { const r = await flow.reject(w, str(id), str(why), str(seen)); return next(w, `Rejected ${r.title}. ${w.org.name(r.authorId)} has been told why.`); });
 }
 export async function reportProblem(slug: string, text: string) { return act((w) => flow.reportProblem(w, str(slug), str(text))); }
 

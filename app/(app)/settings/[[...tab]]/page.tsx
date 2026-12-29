@@ -27,7 +27,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   let body;
   if (tab === "departments") body = <DepartmentsTab use={await deptUse(db)} invites={await listInvites(db)} />;
   else if (tab === "people") { const [invites, emails] = await Promise.all([listInvites(db), emailsOf(db)]); body = <PeopleTab invites={invites} emails={emails} />; }
-  else if (tab === "authors") body = <AuthorsTab sops={await authorRows(db, me.id)} params={await searchParams} />;
+  else if (tab === "authors") body = <AuthorsTab sops={await authorRows(db, org, me.id)} params={await searchParams} />;
   else { const [styles, docs] = await Promise.all([loadStyles(db), docsNow()]); body = <StylesTab key={JSON.stringify(styles)} saved={styles} count={docs.length} />; }
   return (
     <View name="admin"><div className="head"><h1>Settings</h1></div>

@@ -9,7 +9,7 @@ import type { DocType, Rev, Source, ThreadItem } from "@/lib/types";
 import { stripMarkers } from "@/lib/html/clean";
 import { excerptOf, storedHtml } from "./content";
 import type { Db } from "./db";
-import { documents, problemReports, revisions, settings } from "./db/schema";
+import { departments, documents, problemReports, revisions, settings } from "./db/schema";
 import { checkContext, getHtml, getRev, openRev, versionsOf } from "./queries";
 import { Refused, change, newId, type Work } from "./work";
 
@@ -57,13 +57,15 @@ export async function proposeUpdate(w: Work, slug: string): Promise<Proposal> {
   const cur = await liveOf(w, slug);
   if (!w.org.canUpdate(w.me.id, cur)) throw new Refused("Only people in the department that owns this document can update it.", "denied");
   // An update someone opened and left unchanged doesn't hold the SOP.
-  const [idle] = await w.tx.select({ id: revisions.id, authorId: revisions.authorId }).from(revisions).where(and(eq(revisions.slug, slug), eq(revisions.untouched, true)));
+  const isIdle = and(eq(revisions.slug, slug), eq(revisions.untouched, true), eq(revisions.state, "draft"));
+  const [idle] = await w.tx.select({ id: revisions.id, authorId: revisions.authorId }).from(revisions).where(isIdle);
   if (idle?.authorId === w.me.id) return { id: idle.id };
-  if (idle) await w.tx.delete(revisions).where(eq(revisions.id, idle.id));
+  if (idle) await w.tx.delete(revisions).where(isIdle);
   const open = await openRev(w.tx, slug);
   if (open) {
-    // Someone who has left can't finish theirs.
-    if (!w.org.person(open.authorId)?.active && isEditable(open.state)) await w.setRev(open.id, { state: "discarded" });
+    // Someone who has left, or moved to another department, can't finish theirs.
+    const stuck = !w.org.person(open.authorId)?.active || !w.org.canUpdate(open.authorId, cur);
+    if (stuck && isEditable(open.state)) await w.setRev(open.id, { state: "discarded" });
     else return { id: open.id, blocked: open };
   }
   const id = newId(), html = await getHtml(w.tx, cur.id);
@@ -78,11 +80,13 @@ export type Patch = Partial<{ title: string; html: string; type: DocType; deptId
 export type Saved = { rv: number; conflict?: undefined } | { conflict: { at: string } };
 /** Autosave. The version number catches a change made in another tab or window. */
 export async function saveDraft(db: Db, meId: string, id: string, patch: Patch, rv: number, now = new Date()): Promise<Saved> {
-  const set: Partial<typeof revisions.$inferInsert> = { updatedAt: now, rv: rv + 1, untouched: false };
+  // Once the author has worked on it, it's theirs, whoever added it.
+  const set: Partial<typeof revisions.$inferInsert> = { updatedAt: now, rv: rv + 1, untouched: false, addedBy: null };
   if (patch.title !== undefined) set.title = cleanTitle(patch.title);
   if (patch.html !== undefined) { set.html = cleanBody(patch.html); set.excerpt = excerptOf(set.html); }
   if (patch.type !== undefined) set.type = patch.type === "policy" ? "policy" : "sop";
-  if (patch.deptId !== undefined) set.deptId = String(patch.deptId);
+  // A department can be removed while someone is writing. Then the checks ask for another one.
+  if (patch.deptId !== undefined) set.deptId = (await db.select({ id: departments.id }).from(departments).where(eq(departments.id, String(patch.deptId))))[0]?.id ?? null;
   if (patch.support !== undefined) set.support = [...new Set(patch.support.map(String))].slice(0, 100);
   if (patch.tags !== undefined) {
     set.tags = cleanTags(patch.tags);
@@ -93,21 +97,22 @@ export async function saveDraft(db: Db, meId: string, id: string, patch: Patch, 
     .where(and(eq(revisions.id, id), eq(revisions.authorId, meId), inArray(revisions.state, ["draft", "changes"]), eq(revisions.rv, rv))).returning({ rv: revisions.rv });
   if (ok) return { rv: ok.rv };
   const r = await getRev(db, id);
-  if (!r) throw new Refused("We can't find that draft. It may have been discarded.", "missing");
+  if (!r) throw new Refused("This draft isn't there any more. It was discarded, or someone else started an update to the same SOP.", "missing");
   if (r.authorId !== meId) throw new Refused("You're no longer the author of this SOP, so you can't change it.", "denied");
   if (!isEditable(r.state)) throw new Refused("This SOP has been sent, so it can't be changed now.", "sent");
+  // The same save, sent twice because the first answer got lost, isn't a conflict.
+  const saved: Record<string, unknown> = { ...r, html: await getHtml(db, id) };
+  if ((["title", "html", "type", "deptId", "support", "tags", "summary"] as const).every((k) => set[k] === undefined || JSON.stringify(set[k]) === JSON.stringify(saved[k]))) return { rv: r.rv };
   return { conflict: { at: r.updatedAt } };
 }
-/** Removes an update that was opened and closed without a change. */
-export const releaseUntouched = (db: Db, meId: string, id: string) =>
-  db.delete(revisions).where(and(eq(revisions.id, id), eq(revisions.authorId, meId), eq(revisions.untouched, true), eq(revisions.state, "draft")));
-/** The same, for editors that closed without telling us, such as a lost connection. */
+/** An update that was opened and never changed is hidden and holds nothing up. It's cleared away after a week. */
 export const sweepUntouched = (db: Db, now = new Date()) =>
-  db.delete(revisions).where(and(eq(revisions.untouched, true), lt(revisions.updatedAt, new Date(now.getTime() - 6 * 36e5))));
+  db.delete(revisions).where(and(eq(revisions.untouched, true), lt(revisions.updatedAt, new Date(now.getTime() - 7 * 864e5))));
 
 export async function discard(w: Work, id: string) {
   const r = await mine(w, id);
   if (!isEditable(r.state)) throw new Refused("Only a draft can be discarded.");
+  if (r.untouched) { await w.tx.delete(revisions).where(eq(revisions.id, id)); return; }
   await w.setRev(id, { state: "discarded" });
   await w.log("Discarded draft", titleOf(r));
 }
@@ -124,17 +129,18 @@ export async function submit(w: Work, id: string, note = ""): Promise<Rev> {
   const r = await mine(w, id), resub = r.state === "changes", org = w.org;
   if (!isEditable(r.state)) throw new Refused("This SOP has already been sent.", "sent");
   const html = stripMarkersStored(await getHtml(w.tx, id));
-  const errs = runChecks({ ...r, html }, await checkContext(w.tx, org, r)).filter((c) => c.kind === "error");
+  if (r.slug && !org.canUpdate(r.authorId, await liveOf(w, r.slug))) throw new Refused("You're not in the department that owns this SOP any more, so you can't update it. Ask someone there to make the change.", "denied");
+  const errs = runChecks({ ...r, html }, await checkContext(w.tx, org, r, true)).filter((c) => c.kind === "error");
   if (errs.length) throw new Refused(errs[0].text, "checks");
   note = squash(note).slice(0, 2000);
   if (resub && !note) throw new Refused("Say what you changed, in a sentence.");
   if (r.support.some((s) => s !== "all" && !org.dept(s))) await w.setRev(id, { support: r.support.filter((s) => s === "all" || org.dept(s)) });
 
-  let route = org.routeFor(r.authorId);
+  let route = org.routeFor(r.authorId, r.addedBy);
   // After changes it goes back to whoever asked, unless they no longer approve for this department.
   if (resub && r.approverId && r.approverId !== r.authorId) {
     const asked = org.person(r.approverId), lm = r.reason === "line-manager" || r.reason === "ceo-is-lead";
-    const still = lm ? org.dept(r.homeDeptId)?.leadId === r.approverId : org.isCEO(r.approverId);
+    const still = lm ? route.kind === "lm" && org.dept(r.homeDeptId)?.leadId === r.approverId : org.isCEO(r.approverId);
     if (asked?.active && still && route.kind !== "direct") route = { kind: lm ? "lm" : "final", approverId: asked.id, reason: r.reason!, homeDeptId: r.homeDeptId };
   }
   const base = { html, excerpt: excerptOf(html), thread: thread(r, w, resub ? "resubmit" : "submit", note), approverId: route.approverId, reason: route.reason, homeDeptId: route.homeDeptId, decision: null, submittedAt: w.now, untouched: false };
@@ -166,9 +172,11 @@ export async function withdraw(w: Work, id: string) {
 }
 
 /* ---------- Deciding ---------- */
-async function deciding(w: Work, id: string) {
+/** seen: when the SOP on the approver's screen was sent. It may have been taken back, changed and sent again since. */
+async function deciding(w: Work, id: string, seen?: string) {
   const r = await w.rev(id), as = w.org.actingAs(w.me.id, r);
   if (!as) throw new Refused(isPending(r.state) ? "You can't decide on this SOP." : DECIDED, "decided");
+  if (seen !== undefined && seen !== r.submittedAt) throw new Refused("The author changed this since you opened it. Here's the new version: read it, then decide.", "changed");
   return { r, behalf: as === "behalf" ? r.approverId : null };
 }
 const onBehalf = (w: Work, behalf: string | null) => (behalf ? ` on behalf of ${w.org.name(behalf)}` : "");
@@ -176,8 +184,8 @@ async function tellBehalf(w: Work, r: Rev, behalf: string | null, title: string,
   if (behalf) await w.notify(behalf, { icon: "info", title, text: `${w.me.name} ${verb} ${r.title} for you after it waited ${plural(w.org.waitingDays(r), "working day")}.`, link: reviewLink(r.id) });
 }
 
-export async function approve(w: Work, id: string, note = "") {
-  const { r, behalf } = await deciding(w, id);
+export async function approve(w: Work, id: string, note = "", seen?: string) {
+  const { r, behalf } = await deciding(w, id, seen);
   note = squash(note).slice(0, 2000);
   await w.setRev(id, { decision: { by: w.me.id, at: w.now.toISOString(), action: "approve", comment: note, behalf }, thread: thread(r, w, "approve", note) });
   await w.log("Approved" + onBehalf(w, behalf), r.title, note);
@@ -190,8 +198,9 @@ function reason(text: string, empty: string) {
   if (s.length < 10) throw new Refused("Add a little more detail, at least 10 characters, so the author knows what to do.");
   return s;
 }
-export async function requestChanges(w: Work, id: string, comment: string) {
-  const { r, behalf } = await deciding(w, id), text = reason(comment, "Say what the author should change.");
+export async function requestChanges(w: Work, id: string, comment: string, seen?: string) {
+  const { r, behalf } = await deciding(w, id, seen), text = reason(comment, "Say what the author should change.");
+  if (!w.org.person(r.authorId)?.active) throw new Refused(`${w.org.name(r.authorId)} has left, so they can't make changes. Approve or reject it instead${r.slug ? "" : ", or ask the owner to change its author"}.`);
   await w.setRev(id, {
     state: "changes", decision: { by: w.me.id, at: w.now.toISOString(), action: "changes", comment: text, behalf }, thread: thread(r, w, "changes", text),
     askedPrint: askedPrint({ ...r, html: await getHtml(w.tx, id) }),
@@ -201,8 +210,8 @@ export async function requestChanges(w: Work, id: string, comment: string) {
   await w.log("Requested changes" + onBehalf(w, behalf), r.title, text);
   return r;
 }
-export async function reject(w: Work, id: string, why: string) {
-  const { r, behalf } = await deciding(w, id), text = reason(why, "Give a reason. The author will see it.");
+export async function reject(w: Work, id: string, why: string, seen?: string) {
+  const { r, behalf } = await deciding(w, id, seen), text = reason(why, "Give a reason. The author will see it.");
   await w.setRev(id, { state: "rejected", decision: { by: w.me.id, at: w.now.toISOString(), action: "reject", comment: text, behalf }, thread: thread(r, w, "reject", text) });
   await w.notify(r.authorId, { icon: "error", title: "Rejected", text: `${w.me.name} rejected ${r.title}: ${quote(text)}`, link: reviewLink(id) });
   await tellBehalf(w, r, behalf, "Decided on your behalf", "rejected");
@@ -256,8 +265,8 @@ export async function setAuthor(w: Work, ids: string[], pid: string) {
       await w.tx.update(documents).set({ authorId: pid }).where(eq(documents.slug, r.slug));
       for (const v of await versionsOf(w.tx, r.slug)) if (v.authorId === was) await w.setRev(v.id, { authorId: pid, addedBy: v.addedBy ?? was });
     } else {
-      const route = w.org.routeFor(pid), moved = route.approverId !== r.approverId;
-      const reroute = isPending(r.state) ? { approverId: route.approverId, reason: route.reason, homeDeptId: route.homeDeptId, state: route.kind === "lm" ? "pending-lm" as const : "pending-final" as const } : {};
+      const route = w.org.routeFor(pid, r.addedBy ?? was), moved = route.approverId !== r.approverId;
+      const reroute = isPending(r.state) ? { ...(moved ? { notices: {} } : {}), approverId: route.approverId, reason: route.reason, homeDeptId: route.homeDeptId, state: route.kind === "lm" ? "pending-lm" as const : "pending-final" as const } : {};
       await w.setRev(r.id, { authorId: pid, addedBy: r.addedBy ?? was, ...reroute });
       if (isPending(r.state) && moved) await w.notify(route.approverId, { kind: "action", icon: "tasks", title: "New SOP waiting for your approval", text: `${p.name} wrote ${r.title}.`, link: reviewLink(r.id), action: "Review", rev: r.id, needs: "review" });
     }

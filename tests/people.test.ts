@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDept, cancelInvite, changeInvite, invite, personForSignIn, removeDept, removePerson, renameDept, saveStyles, setAccess } from "@/server/people";
-import { listDocs, listInvites, loadDirectory, loadStyles } from "@/server/queries";
-import { approve, createDraft, proposeUpdate } from "@/server/workflow";
+import { authorRows, listDocs, listInvites, loadDirectory, loadStyles } from "@/server/queries";
+import { approve, createDraft, proposeUpdate, setAuthor } from "@/server/workflow";
 import { makeOrg } from "@/lib/org";
 import { DEFAULT_STYLES } from "@/lib/styles";
 import { BODY, library, type Lib } from "./helpers";
@@ -53,6 +53,25 @@ describe("roles", () => {
     expect(await L.rev(mine.id)).toMatchObject({ state: "pending-final", approverId: "siam" });
     expect(await L.notes("lead")).toContain("Bob Dev is now line manager of Development");
     await expect(L.as("lead", (w) => approve(w, other.id))).rejects.toThrow();
+  });
+  it("moves someone's own waiting SOPs when their role or department changes", async () => {
+    const r = await L.send("ann", "Ann's SOP");
+    await L.as("siam", (w) => setAccess(w, "ann", "des", "lead"));
+    expect(await L.rev(r.id)).toMatchObject({ approverId: "siam", state: "pending-final", reason: "author-is-lead", homeDeptId: "des" });
+    await L.as("siam", (w) => setAccess(w, "ann", "dev", "employee"));
+    expect(await L.rev(r.id)).toMatchObject({ approverId: "lead", state: "pending-lm", homeDeptId: "dev" });
+  });
+  it("shows the owner only what they need to change an author", async () => {
+    await L.as("siam", (w) => setAccess(w, "zoe", "des", "owner"));
+    await L.send("ann", "Ann's SOP");
+    const id = await L.as("zoe", (w) => createDraft(w, { source: "blank", title: "For Bob" }));
+    const o = await org(), rows = async () => (await authorRows(L.db, o, "zoe")).map((r) => [r.title, r.href]);
+    expect(await rows()).toEqual([["Ann's SOP", ""], ["For Bob", `/edit/${id}`]]);
+    expect(Object.keys((await authorRows(L.db, o, "zoe"))[0]).sort()).toEqual(["deptId", "href", "id", "ownerId", "state", "title"]);
+    await L.as("zoe", (w) => setAuthor(w, [id], "bob"));
+    expect(await rows()).toContainEqual(["For Bob", ""]);
+    await L.save("bob", id, { title: "Bob's own words" });
+    expect(await rows()).toEqual([["Ann's SOP", ""]]);
   });
   it("lets someone be a line manager and an Admin", async () => {
     await L.as("siam", (w) => setAccess(w, "zoe", "des", "lead-admin"));

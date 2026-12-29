@@ -6,4 +6,4 @@ export function proxy(req: NextRequest) {
   headers.set("x-sop-path", req.nextUrl.pathname + req.nextUrl.search);
   return NextResponse.next({ request: { headers } });
 }
-export const config = { matcher: ["/((?!_next/|api/|.*\\.\\w+$).*)"] };
+export const config = { matcher: ["/((?!_next/|api/|.*\\.(?:svg|ico|png|txt|xml|webmanifest)$).*)"] };
