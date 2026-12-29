@@ -170,6 +170,8 @@
 
 /* Body and heading links */
 .v-sop .sopbody{margin-top:24px}
+/* Text and tables both use the whole column, up to "On this page" (product owner, 29 Dec 2026) */
+.v-sop .sopmain :is(.sopbody,.sopbanners,.sopsum,.opennote,.sopfoot,.ver-sum){max-width:none}
 .v-sop .prose :is(h2,h3,h4,h5,h6){position:relative}
 .v-sop .prose .hlink{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:-4px 0 -4px 6px;vertical-align:middle;border-radius:var(--r-sm);font-size:16px;font-weight:600;line-height:1;color:var(--text-tertiary);opacity:0;transition:opacity .15s}
 .v-sop .prose :is(h2,h3,h4,h5,h6):hover .hlink,.v-sop .prose .hlink:focus-visible{opacity:1}
