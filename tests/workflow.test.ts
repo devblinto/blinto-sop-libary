@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { listDocs, queueFor, versionsOf, myRevs } from "@/server/queries";
-import { approve, createDraft, discard, proposeUpdate, reject, reportProblem, requestChanges, runTimers, saveDraft, setAuthor, submit, withdraw } from "@/server/workflow";
+import { approve, createDraft, deleteDiscarded, discard, proposeUpdate, reject, reportProblem, requestChanges, runTimers, saveDraft, setAuthor, submit, withdraw } from "@/server/workflow";
 import { removePerson, setAccess } from "@/server/people";
 import { makeOrg } from "@/lib/org";
 import { loadDirectory } from "@/server/queries";
@@ -116,6 +116,29 @@ describe("an update", () => {
     expect((await listDocs(L.db, "bob"))[0].open).toMatchObject({ id: b.id });
     expect((await listDocs(L.db, "ann"))[0].open).toBeNull();
     await expect(saveDraft(L.db, "ann", a.id, { title: "Too late" }, 1)).rejects.toThrow("isn't there any more");
+  });
+  it("can be deleted by its author once it's discarded, and only then", async () => {
+    const live = await L.send("siam", "Holiday list"), sent = await L.send("ann", "Ann's SOP");
+    await runTimers(L.db, later(4));
+    expect(await L.notes("siam")).toContain("Waiting more than 3 working days");
+    for (const [who, id] of [["siam", live.id], ["ann", sent.id]]) await expect(L.as(who, (w) => deleteDiscarded(w, id))).rejects.toThrow("Only a discarded SOP");
+    await L.as("ann", (w) => withdraw(w, sent.id));
+    await expect(L.as("ann", (w) => deleteDiscarded(w, sent.id))).rejects.toThrow("Only a discarded SOP");
+    await L.as("ann", (w) => discard(w, sent.id));
+    for (const who of ["bob", "lead", "siam"]) await expect(L.as(who, (w) => deleteDiscarded(w, sent.id))).rejects.toThrow("Only the author");
+    await L.as("ann", (w) => deleteDiscarded(w, sent.id));
+    expect(await L.rev(sent.id)).toBeNull();
+    // Only the notice that doesn't open the SOP is left.
+    expect([await L.notes("lead"), await L.notes("siam")]).toEqual([["Withdrawn"], []]);
+    expect((await L.rev(live.id)).state).toBe("published");
+    await expect(L.as("ann", (w) => deleteDiscarded(w, sent.id))).rejects.toThrow();
+    // A discarded update leaves the published SOP alone.
+    await L.db.execute("update revisions set department_id = 'dev'");
+    const { id } = await L.as("ann", (w) => proposeUpdate(w, "holiday-list"));
+    await L.save("ann", id, { html: BODY + "<p>x</p>" });
+    await L.as("ann", (w) => discard(w, id));
+    await L.as("ann", (w) => deleteDiscarded(w, id));
+    expect((await L.rev(live.id)).state).toBe("published");
   });
   it("can be opened again after discarding it unchanged", async () => {
     const a = await L.as("ann", (w) => proposeUpdate(w, "office-hours"));

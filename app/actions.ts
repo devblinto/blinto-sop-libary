@@ -48,6 +48,7 @@ export async function proposeUpdate(slug: string) { return act(async (w) => prop
 export async function copyToDraft(id: string) { return act(async (w) => proposal(w, await flow.copyToDraft(w, str(id)))); }
 export async function saveDraft(id: string, patch: flow.Patch, rv: number) { return guard((me) => flow.saveDraft(getDb(), me, str(id), patch ?? {}, Number(rv))); }
 export async function discardDraft(id: string) { return act((w) => flow.discard(w, str(id))); }
+export async function deleteDiscarded(id: string) { return act((w) => flow.deleteDiscarded(w, str(id))); }
 export async function withdraw(id: string) { return act((w) => flow.withdraw(w, str(id))); }
 export async function submitDraft(id: string, note: string) {
   return act(async (w) => {

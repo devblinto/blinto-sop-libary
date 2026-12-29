@@ -9,7 +9,7 @@ import type { DocType, Rev, Source, ThreadItem } from "@/lib/types";
 import { stripMarkers } from "@/lib/html/clean";
 import { excerptOf, storedHtml } from "./content";
 import type { Db } from "./db";
-import { departments, documents, problemReports, revisions, settings } from "./db/schema";
+import { departments, documents, notifications, problemReports, revisions, settings } from "./db/schema";
 import { checkContext, getHtml, getRev, openRev, versionsOf } from "./queries";
 import { Refused, change, newId, type Work } from "./work";
 
@@ -115,6 +115,14 @@ export async function discard(w: Work, id: string) {
   if (r.untouched) { await w.tx.delete(revisions).where(eq(revisions.id, id)); return; }
   await w.setRev(id, { state: "discarded" });
   await w.log("Discarded draft", titleOf(r));
+}
+/** Takes a discarded SOP off its author's list for good, with the notices that open it. */
+export async function deleteDiscarded(w: Work, id: string) {
+  const r = await mine(w, id);
+  if (r.state !== "discarded") throw new Refused("Only a discarded SOP can be deleted.");
+  await w.tx.delete(notifications).where(inArray(notifications.link, [reviewLink(id), `/edit/${id}`]));
+  await w.tx.delete(revisions).where(and(eq(revisions.id, id), eq(revisions.state, "discarded")));
+  await w.log("Deleted a discarded SOP", titleOf(r));
 }
 export async function copyToDraft(w: Work, id: string): Promise<Proposal> {
   const r = await mine(w, id), html = await getHtml(w.tx, id);

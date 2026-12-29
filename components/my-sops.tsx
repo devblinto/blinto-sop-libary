@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { discardDraft, withdraw } from "@/app/actions";
+import { deleteDiscarded, discardDraft, withdraw } from "@/app/actions";
 import { dayOf, daysBetween, fmt } from "@/lib/dates";
 import { query } from "@/lib/docs";
 import { TYPES, isEditable, isPending, normType } from "@/lib/labels";
@@ -28,7 +28,7 @@ type Dim = "status" | "type" | "department";
 export function MySops({ sops, params }: { sops: Rev[]; params: Record<string, string | undefined> }) {
   const { org, toast } = useApp(), { run, busy } = useAction();
   const [status, setStatus] = useState(() => [...new Set((params.status ?? "").toLowerCase().split(",").filter((s) => STATUS[s]))]), [type, setType] = useState(params.type && params.type in TYPES ? params.type : ""), [dept, setDept] = useState(() => org.depts.find((d) => d.name === params.department)?.id ?? ""), [q, setQ] = useState(params.q ?? "");
-  const [open, setOpen] = useState(false), [ask, setAsk] = useState<{ what: "discard" | "withdraw"; r: Rev } | null>(null), first = useRef(true), search = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false), [ask, setAsk] = useState<{ what: "discard" | "withdraw" | "delete"; r: Rev } | null>(null), first = useRef(true), search = useRef<HTMLInputElement>(null);
   useEffect(() => { if (first.current) { first.current = false; return; } window.history.replaceState(null, "", "/mine" + query({ q: q.trim(), status: status.join(","), type, department: dept && org.deptName(dept) })); }, [q, status, type, dept, org]);
 
   if (!sops.length) return <><div className="head"><h1>My SOPs</h1></div><section className="card"><Empty title="You haven't written any SOPs yet" icon="document" action={<LinkBtn variant="pri" icon="plus" href="/new">New SOP</LinkBtn>}>Anyone at Blinto can write one. Everything you start, send or publish shows here.</Empty></section></>;
@@ -49,7 +49,9 @@ export function MySops({ sops, params }: { sops: Rev[]; params: Record<string, s
 
   async function confirm() {
     if (!ask) return;
-    if (await run(ask.what === "discard" ? discardDraft(ask.r.id) : withdraw(ask.r.id))) toast(ask.what === "discard" ? `${titleOf(ask.r)} was discarded.` : "Withdrawn. It's a draft again.");
+    const { r, what } = ask, title = titleOf(r);
+    const [work, done] = { discard: [discardDraft, `${title} was discarded.`], withdraw: [withdraw, "Withdrawn. It's a draft again."], delete: [deleteDiscarded, `${title} was deleted.`] }[what] as [typeof withdraw, string];
+    if (await run(work(r.id))) toast(done);
     setAsk(null);
   }
   const row = (r: Rev) => {
@@ -59,8 +61,9 @@ export function MySops({ sops, params }: { sops: Rev[]; params: Record<string, s
       <tr key={r.id} className="m-rec"><th scope="row" className="m-sop"><span className="ttl"><TypeChip type={r.type} /><Link className="dtitle" href={href}>{title}</Link></span></th>
         <td className="m-dept">{org.deptName(r.deptId) || "No department yet"}</td><td className="m-st"><StateChip state={r.state} /></td>
         <td className="m-when"><time className="m-date" dateTime={dayOf(at)} title={days < 7 ? fmt(at) : undefined}>{days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? `${days} days ago` : fmt(at)}</time></td>
-        <td className="m-act">{(view || isEditable(r.state) || isPending(r.state)) && <div className="m-acts">
+        <td className="m-act">{(view || isEditable(r.state) || isPending(r.state) || r.state === "discarded") && <div className="m-acts">
           {isEditable(r.state) && <LinkBtn variant="sm pri" icon="edit" href={href} aria-label={`Edit ${title}`}>Edit</LinkBtn>}{view && <Link className="link m-view" href={href} aria-label={`${view[1]} ${title}`}>{view[0]}</Link>}
+          {r.state === "discarded" && <Btn variant="sm" icon="del" onClick={() => setAsk({ what: "delete", r })} aria-label={`Delete ${title}`}>Delete</Btn>}
           {isEditable(r.state) ? <MoreMenu className="m-more" title={title} items={[{ icon: "del", label: "Discard", danger: true, onPick: () => setAsk({ what: "discard", r }) }]} /> : isPending(r.state) ? <MoreMenu className="m-more" title={title} items={[{ icon: "reopen", label: "Withdraw", onPick: () => setAsk({ what: "withdraw", r }) }]} /> : <span className="m-sp" aria-hidden="true" />}
         </div>}</td></tr>
     );
@@ -81,6 +84,7 @@ export function MySops({ sops, params }: { sops: Rev[]; params: Record<string, s
       <section className="card m-card" aria-label="My SOPs"><div className="m-panel">{panel}</div></section>
       <p className="sr" role="status">{(!!n || !!words) && (shown.length ? `${plural(shown.length, "SOP")} found` : "No SOPs found")}</p>
       {ask?.what === "discard" && <Confirm title={`Discard ${titleOf(ask.r)}?`} ok={ask.r.baseId ? "Discard update" : "Discard draft"} danger busy={busy} onOk={() => void confirm()} onClose={() => setAsk(null)}><p className="dlg-intro">{ask.r.baseId ? "Your update is dropped. The published version stays as it is." : "It leaves your drafts and is never sent for approval."} You can't undo this.</p></Confirm>}
+      {ask?.what === "delete" && <Confirm title={`Delete ${titleOf(ask.r)}?`} ok="Delete" danger busy={busy} onOk={() => void confirm()} onClose={() => setAsk(null)}><p className="dlg-intro">Are you sure? It's removed from your list for good, and you can't undo this.</p></Confirm>}
       {ask?.what === "withdraw" && <Confirm title={`Withdraw ${titleOf(ask.r)}?`} ok="Withdraw" busy={busy} onOk={() => void confirm()} onClose={() => setAsk(null)}><p className="dlg-intro">It goes back to your drafts and leaves {org.name(ask.r.approverId)}'s queue. They're told. You can send it again when it's ready.</p></Confirm>}
     </>
   );
