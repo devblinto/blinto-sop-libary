@@ -42,5 +42,12 @@ export async function googleIdentity(origin: string, code: string, s: OAuthState
   const { payload } = await jwtVerify(id_token, JWKS, { audience: c.id, issuer: ["https://accounts.google.com", "accounts.google.com"], clockTolerance: 30 });
   if (payload.nonce !== s.nonce) throw new Error("Nonce doesn't match");
   if (payload.email_verified !== true || typeof payload.email !== "string") return null;
-  return { email: payload.email, name: typeof payload.name === "string" ? payload.name : "" };
+  return { email: payload.email, name: typeof payload.name === "string" ? payload.name : "", picture: googlePhoto(payload.picture) };
+}
+/** Only photos on Google's own image server. next.config.ts lets browsers load pictures from there and nowhere else. */
+function googlePhoto(url: unknown) {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === "https:" && u.hostname.endsWith(".googleusercontent.com") ? u.href.slice(0, 500) : null;
+  } catch { return null; }
 }

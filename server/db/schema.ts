@@ -17,6 +17,7 @@ export const people = pgTable("people", {
   name: text("name").notNull(),
   deptId: text("department_id"),
   tint: integer("tint").notNull().default(0),
+  picture: text("picture"),
   admin: boolean("is_admin").notNull().default(false),
   ceo: boolean("is_ceo").notNull().default(false),
   owner: boolean("is_owner").notNull().default(false),

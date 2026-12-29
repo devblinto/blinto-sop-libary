@@ -26,6 +26,19 @@ describe("signing in", () => {
     expect(await L.notes("siam")).toEqual(["Karim Uddin joined"]);
     expect(await signIn("karim.uddin@gmail.com")).toBe(id);
   });
+  it("keeps up with someone's Google photo", async () => {
+    const photo = async () => (await org()).person("ann")!.picture, as = (p: string | null) => L.as(null, (w) => personForSignIn(w, "ann@x.test", "Ann Google", p));
+    await as("https://lh3.googleusercontent.com/a/one");
+    expect(await photo()).toBe("https://lh3.googleusercontent.com/a/one");
+    await as("https://lh3.googleusercontent.com/a/two");
+    expect(await photo()).toBe("https://lh3.googleusercontent.com/a/two");
+    await as(null);
+    expect(await photo()).toBeNull();
+    expect((await org()).person("ann")!.name).toBe("Ann Dev");
+    await L.as("siam", (w) => invite(w, "new@x.test", "dev"));
+    const id = await L.as(null, (w) => personForSignIn(w, "new@x.test", "New Person", "https://lh3.googleusercontent.com/a/new"));
+    expect((await org()).person(id!)!.picture).toBe("https://lh3.googleusercontent.com/a/new");
+  });
   it("only takes real, new emails, from the owner", async () => {
     await expect(L.as("lead", (w) => invite(w, "a@b.co", "dev"))).rejects.toThrow("Only the owner");
     await expect(L.as("siam", (w) => invite(w, "not an email", "dev"))).rejects.toThrow("full email address");

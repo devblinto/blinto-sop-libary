@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 import { ICONS, type IconName } from "@/lib/icons";
 import { STATE, TYPES, normType } from "@/lib/labels";
-import { initials } from "@/lib/text";
+import { Avatar } from "./avatar";
 import type { DocType, Person, RevState } from "@/lib/types";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ") || undefined;
@@ -24,9 +24,9 @@ export const Chip = ({ tone, children }: { tone?: string; children: ReactNode })
 export const StateChip = ({ state }: { state: RevState }) => <Chip tone={`st-${STATE[state][1]}`}>{STATE[state][0]}</Chip>;
 export const TypeChip = ({ type }: { type: DocType }) => <Chip tone={`type type-${normType(type)}`}>{TYPES[normType(type)]}</Chip>;
 
-export const Avatar = ({ name, tint, className }: { name: string; tint: number; className?: string }) => <span className={cx("av", `p${tint}`, className)} aria-hidden="true">{initials(name)}</span>;
-export const Who = ({ person, sub }: { person: Pick<Person, "name" | "tint"> | null; sub: ReactNode }) =>
-  person && <span className="who"><Avatar {...person} /><span><strong>{person.name}</strong><small>{sub}</small></span></span>;
+export { Avatar };
+export const Who = ({ person, sub }: { person: Pick<Person, "name" | "tint" | "picture"> | null; sub: ReactNode }) =>
+  person && <span className="who"><Avatar name={person.name} tint={person.tint} picture={person.picture} /><span><strong>{person.name}</strong><small>{sub}</small></span></span>;
 
 export const Card = ({ title, right, className, children }: { title: ReactNode; right?: ReactNode; className?: string; children: ReactNode }) => (
   <section className={cx("card", className)}><header><h2>{title}</h2>{right && <div className="right">{right}</div>}</header>{children}</section>

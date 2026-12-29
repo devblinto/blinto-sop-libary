@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   if (!code || !state || !s || !same(state, String(s.state))) return back("expired");
   try {
     const who = await googleIdentity(origin, code, s);
-    const id = who && (await change(getDb(), null, (w) => personForSignIn(w, who.email, who.name)));
+    const id = who && (await change(getDb(), null, (w) => personForSignIn(w, who.email, who.name, who.picture)));
     if (!id) return to("/no-access");
     await startSession(id);
     return to(next);

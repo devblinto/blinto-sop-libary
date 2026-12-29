@@ -33,9 +33,10 @@ it("sends people to Google with a fresh state, nonce and code challenge", () => 
   expect(a.cookie.state).not.toBe(b.cookie.state);
 });
 it("takes Google's word for a verified email", async () => {
-  expect(await google({})).toEqual({ email: "ann@x.test", name: "Ann" });
+  expect(await google({ picture: "https://lh3.googleusercontent.com/a/ann=s96-c" })).toEqual({ email: "ann@x.test", name: "Ann", picture: "https://lh3.googleusercontent.com/a/ann=s96-c" });
   expect(Object.fromEntries(sent!)).toMatchObject({ code: "code-1", code_verifier: "v", client_secret: "secret-1", redirect_uri: ORIGIN + "/api/auth/callback/google" });
 });
+it.each([[undefined], ["http://lh3.googleusercontent.com/a"], ["https://googleusercontent.com.evil.test/a"], ["javascript:alert(1)"]])("ignores a photo from anywhere else: %s", async (picture) => { expect((await google({ picture }))?.picture).toBeNull(); });
 it("refuses an email Google hasn't verified", async () => { expect(await google({ email_verified: false })).toBeNull(); });
 it.each([["for another app", { aud: "client-2" }, {}], ["from someone else", { iss: "https://evil.test" }, {}], ["from another sign-in", { nonce: "n-2" }, {}], ["that has run out", {}, { expired: true }]])("refuses a token %s", async (_, claims, o) => { await expect(google(claims, o)).rejects.toThrow(); });
 it("refuses a token signed with the wrong key", async () => { await expect(google({}, { key: other })).rejects.toThrow(); });

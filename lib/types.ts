@@ -9,6 +9,8 @@ export type Person = {
   email?: string;
   deptId: string | null;
   tint: number;
+  /** Google photo. Initials stand in for it when there isn't one. */
+  picture: string | null;
   active: boolean;
   admin: boolean;
   ceo: boolean;

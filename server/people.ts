@@ -50,19 +50,19 @@ export async function cancelInvite(w: Work, id: string) {
 }
 
 /** A Google sign-in: someone who has joined, or an invited person joining now. Anyone else gets null. */
-export async function personForSignIn(w: Work, googleEmail: string, googleName: string) {
+export async function personForSignIn(w: Work, googleEmail: string, googleName: string, picture: string | null = null) {
   const email = cleanEmail(googleEmail);
   const [known] = await w.tx.select().from(people).where(eq(people.email, email));
   if (known?.active) {
-    if (!known.joinedAt) await w.tx.update(people).set({ joinedAt: w.now }).where(eq(people.id, known.id));
+    if (!known.joinedAt || known.picture !== picture) await w.tx.update(people).set({ joinedAt: known.joinedAt ?? w.now, picture }).where(eq(people.id, known.id));
     return known.id;
   }
   const [i] = await w.tx.select().from(invites).where(eq(invites.email, email));
   if (!i) return null;
   const name = squash(googleName).slice(0, 80) || nameFromEmail(email), id = known?.id ?? newId();
   // Someone who left and is invited again gets their old account back, with their SOPs.
-  if (known) await w.tx.update(people).set({ active: true, admin: false, name, deptId: i.deptId, joinedAt: w.now }).where(eq(people.id, id));
-  else await w.tx.insert(people).values({ id, email, name, deptId: i.deptId, tint: w.org.people.length % 6, joinedAt: w.now, createdAt: w.now });
+  if (known) await w.tx.update(people).set({ active: true, admin: false, name, picture, deptId: i.deptId, joinedAt: w.now }).where(eq(people.id, id));
+  else await w.tx.insert(people).values({ id, email, name, picture, deptId: i.deptId, tint: w.org.people.length % 6, joinedAt: w.now, createdAt: w.now });
   await w.tx.delete(invites).where(eq(invites.id, i.id));
   await w.reload();
   await w.log("Joined", name, `Employee, ${w.org.deptName(i.deptId)}`);
