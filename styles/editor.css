@@ -1,0 +1,418 @@
+/* Authoring screens: New SOP (.v-new), the editor and its steps (.v-edit), import review.
+   Tasky tokens only. Editor kit from 02-UX-Design.md 8.2 G3 (editor bar, toolbar, inserter, slash menu, table bar,
+   removed-content marker), G5 (stage path), G7 (dropzone). SOP text inside the canvas uses .prose, the reader's styles. */
+
+/* ---------- New SOP ---------- */
+.v-new .nlede{margin-top:4px;color:var(--text-tertiary);font-size:14px;line-height:21px;max-width:70ch}
+.v-new .ntitle{max-width:560px;margin-bottom:28px;display:flex;flex-direction:column;gap:10px}
+.v-new .ndup:empty{display:none}
+.v-new .nh2{font-size:16px;font-weight:600;line-height:24px;margin-bottom:12px}
+.v-new .nstart{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--page-gap)}
+.v-new .nchoice{padding:20px;display:flex;flex-direction:column;gap:12px}
+.v-new .nch-head{display:flex;gap:12px;align-items:flex-start}
+.v-new .nch-head h3{font-size:15px;font-weight:600;line-height:22px}
+.v-new .nch-head p{color:var(--text-tertiary);font-size:13px;line-height:19px;margin-top:2px}
+/* Paste box = Figma Text area 10:439 (solid border/default, 8px radius, 12px padding, border/focus with the field glow).
+   Upload = Figma Drop zone 10:408/10:479: 1px dashed border/strong, radius/lg, bg/subtle, 28/16 padding, upload icon,
+   13/500 secondary "Drop … or browse", 12px tertiary limit line; Over is bg/brand-row with a dashed border/focus (F19). */
+.v-new .pastebox,.v-new .dropzone{min-height:176px;transition:background .15s,border-color .15s,box-shadow .15s}
+.v-new .pastebox{display:block;padding:12px;border:1px solid var(--border-default);border-radius:var(--r-md);background:var(--bg-page);cursor:text;color:var(--text-placeholder);font-size:14px;line-height:21px;outline:0;caret-color:transparent;overflow:hidden}
+.v-new .pastebox:empty::before{content:attr(data-ph);pointer-events:none}
+.v-new .pastebox:hover{border-color:var(--border-strong)}
+.v-new .pastebox:focus{border-color:var(--border-focus);box-shadow:var(--focus-field)}
+.v-new .pastebox:focus:empty::before{content:"Now press Ctrl+V to paste";color:var(--text-brand);font-weight:500}
+.v-new .dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:28px 16px;border:1px dashed var(--border-strong);border-radius:var(--r-lg);background:var(--bg-subtle);text-align:center;cursor:pointer}
+.v-new .dropzone:hover{border-color:var(--border-brand-hover)}
+.v-new .dropzone .dzi{color:var(--text-tertiary)}
+.v-new .dropzone .dzt{font-size:13px;line-height:20px;font-weight:500;color:var(--text-secondary)}
+.v-new .dropzone .dzb{font-size:13px;font-weight:500}
+.v-new .dropzone .dzl{font-size:12px;line-height:18px;color:var(--text-tertiary)}
+.v-new .dropzone.over{background:var(--bg-brand-row);border-color:var(--border-focus)}
+.v-new .nprog{min-height:176px;border:1px solid var(--border-subtle);border-radius:var(--r-lg);padding:20px;display:flex;flex-direction:column;justify-content:center;gap:16px;align-items:flex-start}
+.v-new .nstages{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.v-new .nstages li{display:flex;align-items:center;gap:10px;color:var(--text-tertiary);font-size:14px}
+.v-new .nstages .nsd{width:10px;height:10px;border-radius:50%;border:2px solid var(--border-strong);flex:none}
+.v-new .nstages li.now{color:var(--text-primary);font-weight:500}.v-new .nstages li.now .nsd{border-color:var(--bg-accent);animation:ed-pulse 1s ease-in-out infinite}
+.v-new .nstages li.done{color:var(--text-secondary)}.v-new .nstages li.done .nsd{background:#16a34a;border-color:#16a34a}
+.v-new .nerr:empty{display:none}
+.v-new .nblank{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px;color:var(--text-tertiary)}
+.v-new .nblank .link{min-height:36px}
+@keyframes ed-pulse{50%{transform:scale(1.25);opacity:.6}}
+
+/* ---------- Editor bar and stage path (sticky under the top bar) ---------- */
+.v-edit{position:relative}
+html:has(.v-edit .ebar){scroll-padding-top:calc(64px + var(--ed-bar,64px) + 64px)}
+.v-edit .ebar{position:sticky;top:64px;z-index:12;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:-8px -32px 16px;padding:10px 32px;background:var(--bg-page);border-bottom:1px solid var(--border-subtle)}
+.v-edit .ebar-id{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 200px;max-width:100%}
+.v-edit .ebar-title{font-size:16px;font-weight:600;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.v-edit .ebar-title:focus{outline:none}
+/* Multi-step progress bar, 2 Dec 2026. Tasky has no stepper, so it's built from Tasky tokens: 24px numbered circles
+   (the Status Ring outline at stepper size), 2px track in --border-default filling with --bg-brand up to the current step,
+   13px medium labels: --text-primary current, --text-secondary done, --text-tertiary upcoming, --text-danger error. */
+.v-edit .estep{display:flex;align-items:center;gap:12px;min-width:0}
+.v-edit .estep .es-now{display:none}
+.v-edit .estep ol{display:flex;align-items:center;list-style:none;margin:0;padding:0;min-width:0}
+.v-edit .estep .es{display:flex;align-items:center;flex:0 0 auto;min-width:0}
+.v-edit .estep .es+.es::before{content:"";flex:0 0 24px;height:2px;margin:0 4px;border-radius:1px;background:var(--border-default);transition:background-color .2s}
+.v-edit .estep .es.is-fill::before{background:var(--bg-brand)}
+.v-edit .estep a{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 8px;border-radius:var(--r-md);font-size:13px;line-height:20px;font-weight:500;color:var(--text-tertiary);white-space:nowrap;transition:background-color .15s,color .15s}
+.v-edit .estep a:hover{background:var(--bg-hover);color:var(--text-primary)}
+.v-edit .estep a[aria-current]{cursor:default}.v-edit .estep a[aria-current]:hover{background:none}
+.v-edit .estep a:active .es-dot{transform:scale(.94)}
+.v-edit .estep .es-dot{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--border-strong);background:var(--bg-page);font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:var(--text-tertiary);transition:background-color .2s,box-shadow .2s,transform .1s}
+.v-edit .estep .is-done a{color:var(--text-secondary)}
+.v-edit .estep .is-done .es-dot{box-shadow:none;background:var(--bg-brand-subtle);color:var(--text-brand)}
+.v-edit .estep .is-on a{color:var(--text-primary);font-weight:600}
+.v-edit .estep .is-on .es-dot{box-shadow:none;background:var(--bg-brand);color:#fff}
+.v-edit .estep .is-err a{color:var(--text-danger)}
+.v-edit .estep .is-err .es-dot{box-shadow:inset 0 0 0 2px var(--border-danger);background:var(--bg-danger-subtle);color:var(--text-danger)}
+.v-edit .estep .is-err.is-cur a{color:var(--text-primary);font-weight:600}
+.v-edit .estep .es-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:-2px;border-radius:var(--r-full);background:var(--bg-danger-subtle);color:var(--text-danger);font-size:11px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+/* Below 1360px (laptops, tablets): title and save state on the first row, the bar across the full width below it */
+@media (max-width:1359px){
+  .v-edit .estep{order:3;flex:1 0 100%}
+  .v-edit .estep ol{flex:1;max-width:720px}
+  .v-edit .estep .es+.es{flex:1 1 auto}
+  .v-edit .estep .es+.es::before{flex:1 1 16px;min-width:16px}
+}
+/* Phones: circles only, with "Step 2 of 4: Details" beside them; labels stay for screen readers */
+@media (max-width:767px){
+  .v-edit .estep{justify-content:space-between;gap:8px}
+  .v-edit .estep .es-now{display:block;flex:none;margin:0;font-size:13px;line-height:20px;color:var(--text-secondary);white-space:nowrap}
+  .v-edit .estep .es-now b{font-weight:600;color:var(--text-primary)}
+  .v-edit .estep ol{flex:0 1 220px}
+  .v-edit .estep .es+.es::before{margin:0;min-width:6px}
+  .v-edit .estep a{flex:none;justify-content:center;width:44px;height:44px;padding:0;gap:0;position:relative}
+  .v-edit .estep .es-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .v-edit .estep .es-n{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;margin:0;font-size:10px;box-shadow:0 0 0 2px var(--bg-page)}
+}
+@media (prefers-reduced-motion:reduce){.v-edit .estep a,.v-edit .estep .es-dot,.v-edit .estep .es+.es::before{transition:none}.v-edit .estep a:active .es-dot{transform:none}}
+.v-edit .ebar-act{display:flex;align-items:center;gap:12px;margin-left:auto}
+.v-edit .savestate{font-size:12px;line-height:16px;color:var(--text-tertiary);white-space:nowrap}
+.v-edit .savestate[data-k=conflict]{color:var(--text-danger-strong);font-weight:500}
+.v-edit .ebanners{display:flex;flex-direction:column;gap:4px;margin-bottom:16px;max-width:var(--measure)}
+.v-edit .estepnav{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px;padding-top:16px;border-top:1px solid var(--border-subtle)}
+
+/* ---------- Write: toolbar, canvas, side panel ---------- */
+.v-edit .ewrite{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:20px;align-items:start}
+.v-edit .ecol{min-width:0}
+.v-edit .estick{position:sticky;top:calc(64px + var(--ed-bar,58px));z-index:11;background:var(--bg-page);padding:0 0 8px;display:flex;flex-direction:column;gap:6px}
+/* Toolbar = Figma Format Bar 13:8644 (Editor/Format Bar 13:7253): 38px (4px padding, 28px buttons), radius/lg 10, border/default,
+   2px gap, 1x18 bg/pressed separators, 6px button radius, 15px Editor icons, B in Base/Bold 14. Docked, so no Popover shadow (F14). */
+.v-edit .etool,.v-edit .ttools{display:flex;align-items:center;gap:2px;padding:4px;border:1px solid var(--border-default);border-radius:var(--r-lg);background:var(--bg-page);overflow-x:auto;scrollbar-width:thin}
+.v-edit .ttools{display:none;flex-wrap:wrap;row-gap:2px;overflow:visible;background:var(--bg-subtle);border-color:var(--border-subtle)}
+.v-edit .in-table .ttools{display:flex}
+.v-edit .viewing-changes .ttools{display:none!important}
+.v-edit .tlab{font-size:12px;font-weight:600;color:var(--text-tertiary);padding:0 8px 0 6px;white-space:nowrap}
+.v-edit .tbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;min-width:28px;padding:0 6px;border-radius:var(--r-sm);font-size:13px;font-weight:500;line-height:1;color:var(--text-secondary);white-space:nowrap;transition:background .12s,color .12s}
+.v-edit .etool .tbtn:not(.tsel){padding:0}
+.v-edit .tbtn:hover{background:var(--bg-hover);color:var(--text-primary)}
+.v-edit .tbtn:active{background:var(--bg-pressed)}
+.v-edit .tbtn[aria-pressed=true],.v-edit .tbtn[aria-expanded=true]{background:var(--bg-brand-subtle);color:var(--text-brand)}
+.v-edit .tbtn b{font-size:14px;font-weight:700}
+.tital{font:italic 500 15px/1 Inter,system-ui,sans-serif}
+.v-edit .tredo .ic,.ebubble .tredo .ic{transform:scaleX(-1)}
+.v-edit .tbtn.tsel{min-width:0;justify-content:flex-start;padding:0 6px}
+.v-edit .tbtn.tsel .tblock{min-width:64px;text-align:left}
+.v-edit .tbtn.tsel .ic:last-child{color:var(--text-tertiary)}
+.v-edit .tbtn.tdanger{color:var(--text-danger)}.v-edit .tbtn.tdanger:hover{background:var(--bg-danger-subtle)}
+.v-edit .tsep{flex:none;width:1px;height:18px;background:var(--bg-pressed);margin:0 2px}
+.v-edit .enote:empty{display:none}
+.v-edit .enote{margin-top:8px}
+.v-edit .enote-ro{margin-bottom:16px;max-width:var(--measure)}
+.v-edit .enote-act{display:inline-flex;flex-wrap:wrap;align-items:center;gap:12px;margin-left:12px}
+.v-edit .eviews{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.v-edit .evsum{font-size:13px;color:var(--text-tertiary)}
+
+.v-edit .ecanvas{position:relative;padding:32px 32px 40px 60px;border:1px solid var(--border-subtle);border-radius:var(--r-xl);background:var(--bg-page);min-height:60vh;transition:border-color .15s,box-shadow .15s}
+/* No outline or hover effect on the writing area; the block controls hide while you type and come back when the mouse moves (user, 3 Dec 2026). */
+.v-edit .ewrite.is-typing :is(.ehandle,.eplus,.eins){visibility:hidden}
+.v-edit .etitle{display:block;width:100%;max-width:var(--measure);border:0;resize:none;overflow:hidden;background:none;padding:0 0 6px;margin:0 0 18px;font:600 var(--doc-h1)/var(--doc-h1-lh) Inter,system-ui,sans-serif;letter-spacing:-.01em;color:var(--doc-heading);outline:0;border-bottom:2px solid transparent;border-radius:0}
+.v-edit .etitle::placeholder{color:var(--text-tertiary)}
+.v-edit .etitle:focus{border-bottom-color:var(--border-focus)}
+.v-edit .ed{outline:0;min-height:320px;caret-color:var(--bg-brand);word-break:normal}
+.v-edit .ed:focus-visible{box-shadow:none}
+.v-edit .ed>*:last-child{margin-bottom:0}
+.v-edit .ed p.is-empty::before,.v-edit .ed p[data-ph]:has(>br:only-child)::before{content:"Type / for headings, lists and tables";float:left;height:0;pointer-events:none;color:var(--text-tertiary)}
+.v-edit .ed p[data-ph]:has(>br:only-child)::before{content:attr(data-ph)}
+.v-edit .ed ::selection{background:var(--bg-selection)}
+.v-edit .ed a{cursor:text}
+.v-edit .ed a:hover{text-decoration-thickness:1px}
+/* Checklist boxes are drawn here and written back as disabled checkboxes on save, so the caret never lands on an input. */
+.v-edit .ed ul.contains-task-list{list-style:none;padding-left:0}
+.v-edit .ed li.task-list-item{display:block;position:relative;padding-left:28px}
+.v-edit .ed li.task-list-item::before{content:"";position:absolute;left:0;top:calc((var(--doc-body-lh) - 18px)/2);width:18px;height:18px;border:1.5px solid var(--border-strong);border-radius:var(--r-xs);background:#fff;box-sizing:border-box}
+.v-edit .ed li.task-list-item ul,.v-edit .ed li.task-list-item ol{margin-left:0}
+.v-edit .ed table{min-width:50%}
+.v-edit .ed td,.v-edit .ed th{min-width:96px}
+.v-edit .ed td:focus-within,.v-edit .ed th:focus-within{background:var(--bg-brand-tint)}
+/* Removed-content marker: an editor decoration, never shown to readers (UX 3b). */
+.v-edit .ed .removed-mark{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;margin:0 0 1em;border:1.5px dashed var(--border-warning-subtle);border-radius:var(--r-md);background:var(--bg-warning-light);color:var(--text-warning-strong);font-size:13px;line-height:18px;user-select:none;cursor:default}
+.v-edit .ed .removed-mark .mtext{display:flex;align-items:center;gap:8px;flex:1}
+.v-edit .ed .removed-mark .mtext .ic{color:var(--icon-warning)}
+.v-edit .ed .removed-mark:focus-visible{box-shadow:var(--focus-ring);outline:0}
+.v-edit .ed .mark-x{width:28px;height:28px;border-radius:var(--r-sm);display:grid;place-items:center;color:var(--text-warning-strong);flex:none;cursor:pointer}
+.v-edit .ed .mark-x:hover{background:var(--bg-warning-subtle)}
+/* Gutter: "+" on an empty line and the block actions button. */
+.v-edit .egut{position:absolute;left:18px;top:0;width:28px;height:28px;display:grid;place-items:center;border-radius:var(--r-full);color:var(--text-tertiary);background:var(--bg-page);box-shadow:inset 0 0 0 1px var(--border-strong);transition:color .1s,background .1s}
+.v-edit .egut:hover,.v-edit .egut[aria-expanded=true]{color:var(--text-primary);background:var(--bg-hover)}
+.v-edit .ehandle{box-shadow:none;border-radius:var(--r-sm);color:var(--text-tertiary);cursor:grab;touch-action:none}
+/* Block inserter between blocks */
+.v-edit .eins{position:absolute;height:0;z-index:4;display:flex;align-items:center;justify-content:center}
+.v-edit .eins::before{content:"";position:absolute;left:0;right:0;top:-1px;height:2px;border-radius:1px;background:var(--border-focus)}
+.v-edit .eins-btn{position:relative;width:24px;height:24px;margin-top:0;transform:translateY(0);display:grid;place-items:center;border-radius:var(--r-sm);background:var(--border-focus);color:#fff;box-shadow:0 0 0 3px var(--bg-page);transition:transform .12s,filter .12s}
+.v-edit .eins-btn:hover{filter:brightness(.92)}
+.v-edit .eins-btn:active{transform:scale(.94)}
+.v-edit .eins-btn .ic{color:#fff}
+/* Dragging blocks with the handle */
+.ed-dragging,.ed-dragging *{cursor:grabbing!important;user-select:none}
+.v-edit .ed .is-dragging{opacity:.35}
+.v-edit .edrop{position:absolute;height:2px;border-radius:1px;background:var(--border-focus);pointer-events:none;z-index:5}
+.v-edit .ediff{margin-top:12px;padding:28px 32px;border:1px solid var(--border-subtle);border-radius:var(--r-xl)}
+.v-edit .ediffsum{font-size:13px;color:var(--text-tertiary);margin-bottom:16px}
+.v-edit .efoot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:12px;line-height:16px;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+.v-edit .efoot .ewarn{color:var(--text-warning);font-weight:500}
+
+.v-edit .eside{position:sticky;top:calc(64px + var(--ed-bar,58px) + 12px);max-height:calc(100dvh - 64px - var(--ed-bar,58px) - 24px);overflow:auto;display:flex;flex-direction:column;gap:20px;padding:4px 2px 16px}
+.v-edit .eside h2{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px}
+.v-edit .eside .count:empty{display:none}
+.v-edit .eside .count.red{background:var(--bg-danger-subtle);color:var(--text-danger)}
+.v-edit .eoutline li button{display:block;width:100%;text-align:left;padding:5px 8px;border-radius:var(--r-sm);font-size:13px;line-height:18px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-edit .eoutline li button:hover{background:var(--bg-hover);color:var(--text-primary)}
+.v-edit .eoutline .l3 button{padding-left:20px}.v-edit .eoutline .l4 button{padding-left:32px}.v-edit .eoutline .l5 button{padding-left:44px}.v-edit .eoutline .l6 button{padding-left:56px}
+.v-edit .eoutline .emuted{font-size:13px;color:var(--text-tertiary);padding:0 8px}
+.v-edit .ecklist{display:flex;flex-direction:column;gap:8px}
+.v-edit .fixlink{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:600;white-space:nowrap}
+.v-edit .eimport p{font-size:13px;line-height:19px;color:var(--text-muted);margin-bottom:6px}
+
+/* ---------- Menus: block type, insert, "/" and block actions ---------- */
+/* Menus = Figma Slash 13:8664 (Menu/Slash 13:8414), Turn Into 13:8649 and Menu Item 13:1056: 12px radius, 6px padding, 1px gap,
+   Popover Strong; rows 32px, 0 8px, 10px gap, 6px radius, 16px Editor icon, Body/Regular 13 secondary, hint on the right,
+   blue check on the current item; Overline/Menu title (F15). */
+.v-edit .emenu{position:absolute;z-index:var(--z-menu,55);min-width:240px;max-width:320px;max-height:360px;overflow:auto;display:flex;flex-direction:column;gap:1px;padding:6px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-popover-strong)}
+.v-edit .emt{padding:6px 8px 4px;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-tertiary)}
+.v-edit .emi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:4px 8px;border-radius:var(--r-sm);text-align:left;color:var(--text-secondary);font-size:13px;line-height:20px}
+.v-edit .emi>.ic{color:var(--text-secondary)}
+.v-edit .emi>.emg{flex:none;min-width:32px;color:var(--text-secondary);font-weight:600;letter-spacing:-.01em}
+.v-edit #ed-menu[role=listbox] .emi>.ic{margin-right:16px}
+.v-edit .emi:hover,.v-edit .emi.active{background:var(--bg-hover)}
+.v-edit .emi:focus-visible{background:var(--bg-hover);box-shadow:inset 0 0 0 2px var(--border-focus)}
+.v-edit .emi .eml{flex:1;min-width:0;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-edit .emi .emk{margin-left:auto;flex:none;color:var(--text-tertiary);font-size:12px;font-weight:500;white-space:nowrap}
+.v-edit .emi .emck{display:inline-flex;flex:none;color:var(--text-link)}
+.v-edit .emi.danger,.v-edit .emi.danger>.ic{color:var(--text-danger)}
+.v-edit .emi.danger:hover,.v-edit .emi.danger.active,.v-edit .emi.danger:focus-visible{background:var(--bg-danger-subtle)}
+.v-edit .emi[aria-disabled=true]{opacity:.4;cursor:not-allowed}
+.v-edit .emempty{padding:10px;font-size:13px;line-height:19px;color:var(--text-secondary)}
+
+/* ---------- Details and submit ---------- */
+.v-edit .g-edet{grid-template-columns:minmax(0,1fr) 340px}
+.v-edit .edform .seg{align-self:flex-start}
+.v-edit .edform .edup:empty{display:none}
+.v-edit fieldset.field{border:0;padding:0;margin:0;min-width:0}
+.v-edit fieldset.field legend{font-weight:500;color:var(--text-secondary);line-height:16px;margin-bottom:6px;padding:0}
+.v-edit .edboxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 16px;margin-top:6px}
+/* Checkbox rows use Tasky .check (Figma Checkbox 10:316, 16px); only spacing is set here (C08) */
+.v-edit .echk,.v-new .echk,#overlay .echk{padding:4px 0}
+.v-edit .echk input[aria-invalid=true]{outline:2px solid var(--border-danger);outline-offset:2px}
+.v-edit .esend{display:flex;flex-direction:column;gap:16px}
+.v-edit .esend .actions-row{justify-content:space-between;margin-top:4px}
+.v-edit .routecard .routesteps li{align-items:flex-start}
+.v-edit .routecard .rnum{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-top:5px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px var(--border-brand-hover);color:var(--text-brand);font-size:12px;font-weight:600}
+.v-edit .routecard .rnum.done{margin-top:0;background:var(--bg-success-subtle);box-shadow:none;color:var(--text-success)}
+.v-edit .routecard .routesteps li>span:last-child{min-width:0}
+.v-edit .routecard .rwho{display:flex;flex-direction:column;gap:6px}
+.v-edit .routecard .who b{display:block;font-size:14px;font-weight:600;line-height:18px;color:var(--text-primary)}
+.v-edit .routecard .who small{display:block;color:var(--text-muted)}
+.v-edit .routecard .ror{font-size:12px;color:var(--text-tertiary);padding-left:42px}
+.v-edit .routecard .rchint{font-size:12px;line-height:16px;color:var(--text-tertiary)}
+.v-edit .echecks.flash{animation:ed-flash 1.2s ease-out 1}
+@keyframes ed-flash{0%{box-shadow:0 0 0 3px var(--border-danger-subtle)}100%{box-shadow:0 0 0 0 transparent}}
+.v-edit .esubprev .epdoc{zoom:.8}
+.v-edit .esubprev .body{max-height:420px;overflow:auto}
+
+/* ---------- Preview (FR-25) and read-only views ---------- */
+.v-edit .ephead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.v-edit .epframe{padding:36px 40px;border:1px solid var(--border-subtle);border-radius:var(--r-xl);background:var(--bg-page)}
+.v-edit .epframe[data-w=mobile]{max-width:375px;margin:0 auto;padding:24px 16px;border-radius:28px;box-shadow:0 0 0 6px var(--bg-selected)}
+.v-edit .epcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;color:var(--text-tertiary);margin-bottom:12px}
+.v-edit .epcrumb .ic{color:var(--text-placeholder)}
+.v-edit .eptitle{font-size:var(--doc-h1);line-height:var(--doc-h1-lh);font-weight:600;letter-spacing:-.01em;color:var(--doc-heading);margin-bottom:10px;overflow-wrap:anywhere}
+.v-edit .epmeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding-bottom:16px;margin-bottom:24px;border-bottom:1px solid var(--border-subtle);font-size:13px;line-height:18px;color:var(--text-tertiary)}
+.v-edit .epwhat{padding:10px 12px;margin-bottom:20px;border-radius:var(--r-lg);background:var(--bg-brand-tint);color:var(--text-secondary);font-size:13px;line-height:19px}
+.v-edit .epwhat b{font-weight:600;color:var(--text-primary)}
+.v-edit .epempty{color:var(--doc-muted)}
+.v-edit .eread{margin-top:16px;padding:36px 40px;border:1px solid var(--border-subtle);border-radius:var(--r-xl)}
+.v-edit .head .chip{flex:none}
+
+/* ---------- Done ---------- */
+.v-edit .edone{max-width:760px}
+.v-edit .edone .body{padding:28px}
+.v-edit .edone-h{display:flex;gap:14px;align-items:flex-start;margin-bottom:20px}
+.v-edit .edone-h h1{font-size:20px;font-weight:600;line-height:28px}
+.v-edit .edone-h h1:focus{outline:none}
+.v-edit .edone-h p{color:var(--text-tertiary);font-size:14px;line-height:21px;margin-top:2px}
+.v-edit .tile.ok{background:var(--bg-success-subtle);color:var(--text-success)}
+.v-edit .edtl{margin:4px 0 24px}
+.v-edit .edtl .dotline{width:10px;height:10px} /* status rings and plain dots the same size, so every label lines up */
+.v-edit .edtl b{display:block;font-weight:500;color:var(--text-primary)}
+.v-edit .edtl small{display:block;color:var(--text-tertiary)}
+.v-edit .edone-sub{font-size:14px;font-weight:600;margin-bottom:8px}
+.v-edit .ebullets{list-style:disc;padding-left:20px;display:flex;flex-direction:column;gap:4px;color:var(--text-secondary);font-size:14px;line-height:21px;margin-bottom:24px}
+.v-edit .edone .actions-row{justify-content:flex-start}
+
+/* ---------- Import review ---------- */
+.v-edit .g-review{grid-template-columns:minmax(0,1fr) 320px}
+.v-edit .rvrow{display:flex;gap:12px;align-items:flex-start}
+.v-edit .rvrow p,.v-edit .rvtext{font-size:14px;line-height:21px;color:var(--text-secondary)}
+.v-edit .rvlist li{display:flex;gap:10px;align-items:flex-start;padding:12px 20px;border-top:1px solid var(--border-hairline);font-size:14px;line-height:21px;color:var(--text-secondary)}
+.v-edit .rvlist li:first-child{border-top:0}
+.v-edit .rvlist .ic{margin-top:2px;color:var(--icon-warning)}
+.v-edit .rvchg .ic{color:var(--text-brand)}
+.v-edit .rvnote{font-size:13px;color:var(--text-tertiary)}
+.v-edit .rvoutline,.v-edit .eoutline{list-style:none;margin:0;padding-left:0}
+.v-edit .rvoutline{padding:14px 20px 16px;display:flex;flex-direction:column;gap:2px}
+.v-edit .rvoutline li{font-size:13px;line-height:20px;color:var(--text-secondary)}
+.v-edit .rvoutline .l2{font-weight:500;color:var(--text-primary)}
+.v-edit .rvoutline .l3{padding-left:14px}.v-edit .rvoutline .l4{padding-left:28px}.v-edit .rvoutline .l5{padding-left:42px}.v-edit .rvoutline .l6{padding-left:56px}
+
+/* ---------- Narrower screens ---------- */
+@media (max-width:1279px){
+  .v-edit .ewrite{grid-template-columns:minmax(0,1fr)}
+  .v-edit .eside{position:static;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;border-top:1px solid var(--border-subtle);padding-top:20px}
+  .v-edit .eside .eimport{grid-column:1/-1}
+}
+@media (max-width:1023px){
+  .v-edit .ebar{margin:-4px -16px 16px;padding:10px 16px}
+  .v-edit .g-edet,.v-edit .g-review{grid-template-columns:minmax(0,1fr)}
+  .v-edit .esubprev{display:none}
+}
+@media (max-width:767px){
+  .v-new .nstart{grid-template-columns:minmax(0,1fr)}
+  .v-new .nupload{display:none}
+  .v-new .pastebox{min-height:132px}
+  .v-new .nblank .btn{width:100%}
+  .v-new .nblank>span{display:none}
+  .v-new .nblank .link{min-height:44px}
+  .v-edit .ebar{position:static;gap:10px}
+  .v-edit .ebar-id{flex-basis:100%}
+  .v-edit .etool{scrollbar-width:none}
+  .v-edit .ebar-act{width:100%;justify-content:space-between}
+  .v-edit .estick{top:64px}
+  .v-edit .tbtn{height:44px;min-width:44px}
+  .v-edit .tbtn.tsel{min-width:128px}
+  .v-edit .in-table .ttools{display:none}
+  .v-edit .ecanvas{padding:20px 16px 28px;min-height:50vh}
+  .v-edit .egut{display:none}
+  .v-edit .ediff,.v-edit .eread,.v-edit .epframe{padding:20px 16px}
+  .v-edit .eside{grid-template-columns:minmax(0,1fr)}
+  .v-edit .estepnav .btn{flex:1}
+  .v-edit .esend .actions-row{flex-direction:column-reverse}
+  .v-edit .esend .actions-row .btn{width:100%}
+  .v-edit .eoutline li button{min-height:44px}
+  .v-edit .emi{min-height:44px}
+  .v-edit .edone .body{padding:20px 16px}
+  .v-edit .edone .actions-row .btn{flex:1 1 auto}
+}
+@media (prefers-reduced-motion:reduce){
+  .v-new .nstages li.now .nsd,.v-edit .echecks.flash{animation:none}
+}
+
+/* Selection toolbar: appears above selected text (product owner, 1 Dec 2026) */
+/* Selection toolbar = Figma Format Bar 13:8644: 4px padding, 2px gap, 28px buttons, 10px radius, Popover Strong,
+   "T Text ▾" picker (Body/Medium 13) opening Turn Into; active bg/brand-subtle with text/brand; pressed bg/pressed (F14). */
+.ebubble,.elinked,.elcard{position:fixed;z-index:var(--z-editor-bar,170);display:flex;align-items:center;gap:2px;padding:4px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-lg);box-shadow:var(--sh-popover-strong)}
+.ebubble[hidden],.ebubble [hidden],.elcard[hidden]{display:none}
+.ebubble .bgrp{display:flex;gap:2px}
+.ebubble .bsep,.elcard .bsep{flex:none;width:1px;height:18px;background:var(--bg-pressed);margin:0 2px}
+.ebubble .bbtn,.lkbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;min-width:28px;padding:0;border-radius:var(--r-sm);font-size:13px;font-weight:500;color:var(--text-secondary);white-space:nowrap;transition:background .12s,color .12s}
+.ebubble .bbtn.bsel{padding:0 6px}.ebubble .bbtn.bsel .ic:last-child{color:var(--text-tertiary)}
+.ebubble .bbtn:hover,.lkbtn:hover{background:var(--bg-hover);color:var(--text-primary)}
+.ebubble .bbtn:active,.lkbtn:active{background:var(--bg-pressed)}
+.ebubble .bbtn[aria-pressed=true],.ebubble .bbtn[aria-expanded=true]{background:var(--bg-brand-subtle);color:var(--text-brand)}
+.ebubble .bbtn b{font-size:14px;font-weight:700}
+@media (max-width:767px){.ebubble{flex-wrap:wrap;max-width:calc(100vw - 16px)}.ebubble .bbl{display:none}}
+/* Link Editor 13:8674: back, a 30px field, Apply, close */
+.elinked{flex-direction:column;align-items:stretch;gap:4px;width:min(440px,calc(100vw - 16px))}
+.elinked .elk-row{display:flex;align-items:center;gap:4px}
+.elinked .elk-in{flex:1;min-width:0;height:30px;padding:0 10px;border:1px solid var(--border-default);border-radius:var(--r-md);background:var(--bg-page);font-size:14px;color:var(--text-primary)}
+.elinked .elk-in.elk-text{flex:0 1 140px}
+.elinked .elk-in::placeholder{color:var(--text-placeholder)}
+.elinked .elk-in:focus{outline:0;border-color:var(--border-focus);box-shadow:var(--focus-field)}
+.elinked .elk-in[aria-invalid=true]{border-color:var(--border-danger)}
+.elinked .elk-help{padding:0 4px 2px 36px;font-size:12px;line-height:18px;color:var(--text-tertiary)}
+.elinked .elk-help.err{color:var(--text-danger)}
+/* Link Card 13:8669: link icon, address in text/link, then open, copy, edit and remove */
+.elcard{max-width:min(420px,calc(100vw - 16px))}
+.elcard>.ic{margin:0 4px 0 6px;color:var(--text-tertiary)}
+.elcard .elc-url{min-width:0;padding-right:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--text-link);text-decoration:none}
+.elcard .elc-url:hover{text-decoration:underline}
+@media (max-width:1023px),(pointer:coarse){
+  .lkbtn{height:44px;min-width:44px}
+  .elinked .elk-in,.elinked .elk-apply{height:44px}
+  .elinked .elk-help{padding-left:48px}
+}
+
+/* Approver card: no browser list indent; the number, avatar and "Published" line up on one left edge */
+.routecard .routesteps{margin:0;padding:0;list-style:none}
+.v-edit .routecard .routesteps li{align-items:center}
+.v-edit .routecard .rnum{margin-top:0}
+.v-edit .routecard .routesteps li:last-child{padding-left:0}
+
+/* ---------- QA fixes, 1 Dec 2026 ---------- */
+.v-edit .ehint{margin-top:6px;font-size:12px;line-height:18px;color:var(--text-tertiary)}
+.v-edit .eimp-list{display:flex;flex-direction:column;gap:4px;margin:4px 0 8px;padding-left:18px;list-style:disc;font-size:13px;line-height:19px;color:var(--text-secondary)}
+/* Discard sits away from the main button (U21) */
+.v-edit .estepnav .danger-link{margin-right:auto;color:var(--text-danger);font-weight:500}
+/* The editor bar stops sticking on tablets and short screens, so there's room to write (R05). Only the toolbar sticks. */
+@media (max-width:1023px),(max-height:500px){
+  .v-edit .ebar{position:static}
+  .v-edit .estick{top:64px}
+  html:has(.v-edit .ebar){scroll-padding-top:136px}
+}
+/* 44 px tap targets on tablets as well as phones (R03, R07) */
+@media (max-width:1023px),(pointer:coarse){
+  .v-edit .tbtn{height:44px;min-width:44px}
+  .v-edit .estep a{height:44px}
+  .v-edit .eoutline li button,.v-edit .emi{min-height:44px}
+  .ebubble .bbtn{height:44px;min-width:44px}
+  .v-new .nblank .link{min-height:44px}
+  .v-edit .fixlink{display:inline-flex;align-items:center;min-height:44px}
+}
+@media (max-width:767px){
+  .v-edit .estep a{height:44px}
+  /* Long titles wrap to two lines on phones (R10) */
+  .v-edit .ebar-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+  .v-edit .estepnav .danger-link{flex-basis:100%;justify-content:center;order:2}
+}
+/* ---------- Design fix pass, 2 Dec 2026 ---------- */
+/* Keyboard shortcuts = Figma Keyboard Shortcuts 16:4517: overline groups, rows with a hairline under each,
+   label Body 13 secondary on the left, key caps on the right with a 4px gap (F07). Shared with the app-wide dialog (keysdlg). */
+.ekeys{display:flex;flex-direction:column}
+.ekeys>div{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;min-height:33px;padding:4px 0;border-bottom:1px solid var(--border-hairline)}
+.ekeys dt{font-size:13px;line-height:20px;color:var(--text-secondary)}
+.ekeys dd{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;color:var(--text-tertiary);font-size:12px}
+.ekdlg .kgroup:last-child{grid-column:auto}
+@media (max-width:767px){.ekeys>div{flex-wrap:wrap}.ekeys dd{justify-content:flex-start}}
+
+/* Title above the toolbar, outside the document body (user, 2 Dec 2026). Page-title size; the top bar doesn't repeat it on Write. */
+.v-edit .etitlebox{margin:0 0 12px}
+.v-edit .etitlebox .etitle{max-width:none;margin:0;padding:2px 0 4px;font:600 26px/34px Inter,system-ui,sans-serif;letter-spacing:-.01em;color:var(--text-primary)}
+.v-edit:has(.etitlebox) .ebar-title{display:none}
+@media (max-width:767px){.v-edit .etitlebox .etitle{font-size:22px;line-height:30px}}
+
+/* Turn into / slash menus: each heading's label previews its size, largest first (user, 2 Dec 2026). */
+.v-edit .emi[data-id^=h] .eml{font-weight:600;color:var(--text-primary);letter-spacing:-.01em}
+.v-edit .emi[data-id=h2] :is(.eml,.emg){font-size:20px;line-height:28px}
+.v-edit .emi[data-id=h3] :is(.eml,.emg){font-size:18px;line-height:26px}
+.v-edit .emi[data-id=h4] :is(.eml,.emg){font-size:16px;line-height:24px}
+.v-edit .emi[data-id=h5] :is(.eml,.emg){font-size:14px;line-height:22px}
+.v-edit .emi[data-id=h6] :is(.eml,.emg){font-size:13px;line-height:20px}
+.v-edit .emi[data-id^=h]{min-height:36px;height:auto}
+
+/* Editor title focus: like the Tasky search field (blue border and soft glow), not the button focus ring or an underline (user, 2 Dec 2026).
+   A transparent border is always there so nothing shifts; negative margins keep the text in line with the toolbar. */
+.v-edit .etitlebox .etitle{border:1px solid transparent;border-radius:var(--r-md);padding:2px 10px 4px;margin:0 -11px;width:calc(100% + 22px);transition:border-color .15s,box-shadow .15s}
+.v-edit .etitlebox .etitle:hover{border-color:var(--border-default)}
+.v-edit .etitlebox .etitle:focus,.v-edit .etitlebox .etitle:focus-visible{outline:none;border-color:var(--border-focus);box-shadow:var(--focus-field)}
+@media (prefers-reduced-motion:reduce){.v-edit .etitlebox .etitle{transition:none}}

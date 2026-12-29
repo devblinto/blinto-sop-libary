@@ -1,35 +1,26 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import "./globals.css";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+// Tasky, as the designer's prototype loads it, then the SOP Library's own styles. The order matters.
+import "@/styles/tasky-base.css";
+import "@/styles/tasky-leave-base.css";
+import "@/styles/tasky.css";
+import "@/styles/sop.css";
+import "@/styles/reader.css";
+import "@/styles/editor.css";
+import "@/styles/workflow.css";
+import "@/styles/app.css";
 
 export const metadata: Metadata = {
-  title: "Blinto SOP Library",
-  description: "Internal operating system for Blinto policies, SOPs, checklists, templates, guides and references.",
+  title: { default: "Blinto SOP Library", template: "%s · Blinto SOP Library" },
+  description: "Blinto's policies and SOPs.",
+  robots: { index: false, follow: false },
 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <html lang="en">
-      <body>
-        <header className="site-header">
-          <div className="shell header-inner">
-            <Link href="/" className="brand">
-              <span className="brand-mark">B</span>
-              <span>
-                <strong>Blinto</strong>
-                <small>SOP Library</small>
-              </span>
-            </Link>
-          </div>
-        </header>
-        <main>{children}</main>
-        <footer className="site-footer">
-          <div className="shell footer-inner">
-            <span>GitHub main is the source of truth.</span>
-            <span>Blinto SOP Library</span>
-          </div>
-        </footer>
-      </body>
-    </html>
-  );
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return <html lang="en"><body>{children}</body></html>;
 }

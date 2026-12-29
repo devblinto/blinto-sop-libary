@@ -1,0 +1,705 @@
+/* SOP Library additions to Tasky. Loads after tasky-base.css and tasky.css.
+   New pieces proposed in 02-UX-Design.md section 8.2: reading styles (--doc-*), prose layout, SOP rows, kbd, quick search. */
+
+/* Reading styles: Admin sets these in Settings > Reading styles (FR-41, FR-42), one set per device.
+   js/store.js writes the live values into --doc-d-* (Desktop, 1024 px and wider), --doc-t-* (Tablet, 768 to 1023 px)
+   and --doc-m-* (Mobile, under 768 px). Everything reads --doc-body, --doc-h1 and so on, which pick the set for the screen. */
+:root{
+  --doc-d-body:16px;--doc-d-body-lh:26px;--doc-d-h1:32px;--doc-d-h1-lh:40px;--doc-d-h2:24px;--doc-d-h2-lh:32px;--doc-d-h3:20px;--doc-d-h3-lh:28px;
+  --doc-d-h4:18px;--doc-d-h4-lh:26px;--doc-d-h5:16px;--doc-d-h5-lh:24px;--doc-d-h6:16px;--doc-d-h6-lh:24px;
+  --doc-t-body:16px;--doc-t-body-lh:26px;--doc-t-h1:30px;--doc-t-h1-lh:38px;--doc-t-h2:23px;--doc-t-h2-lh:30px;--doc-t-h3:19px;--doc-t-h3-lh:26px;
+  --doc-t-h4:18px;--doc-t-h4-lh:26px;--doc-t-h5:16px;--doc-t-h5-lh:24px;--doc-t-h6:16px;--doc-t-h6-lh:24px;
+  --doc-m-body:16px;--doc-m-body-lh:26px;--doc-m-h1:28px;--doc-m-h1-lh:36px;--doc-m-h2:22px;--doc-m-h2-lh:30px;--doc-m-h3:18px;--doc-m-h3-lh:26px;
+  --doc-m-h4:17px;--doc-m-h4-lh:24px;--doc-m-h5:16px;--doc-m-h5-lh:24px;--doc-m-h6:16px;--doc-m-h6-lh:24px;
+  --doc-body:var(--doc-d-body);--doc-body-lh:var(--doc-d-body-lh);
+  --doc-h1:var(--doc-d-h1);--doc-h1-lh:var(--doc-d-h1-lh);--doc-h2:var(--doc-d-h2);--doc-h2-lh:var(--doc-d-h2-lh);--doc-h3:var(--doc-d-h3);--doc-h3-lh:var(--doc-d-h3-lh);
+  --doc-h4:var(--doc-d-h4);--doc-h4-lh:var(--doc-d-h4-lh);--doc-h5:var(--doc-d-h5);--doc-h5-lh:var(--doc-d-h5-lh);--doc-h6:var(--doc-d-h6);--doc-h6-lh:var(--doc-d-h6-lh);
+  /* Reading colours default to the Tasky Figma Rich text 19:7773 tokens; Admin can change them in Settings (F01, F05) */
+  --doc-heading:var(--text-primary);--doc-text:var(--text-secondary);--doc-link:var(--text-link);--doc-muted:var(--text-muted);
+  --measure:70ch;
+  /* Tasky Figma tokens that the HRMS CSS doesn't define (Figma file brmmw0xutxlMLru66I7xBQ, Foundations 20:6811).
+     The five statuses (Status chip 11:477, Status ring 11:446): ring, chip fill and chip text. Every SOP state maps onto one
+     of them in STATE (js/ui.js), decision D4. */
+  --status-todo-ring:#9ca3af;--status-todo-bg:#f3f4f6;--status-todo-text:#374151;
+  --status-progress-ring:#0091ff;--status-progress-bg:#e6f4ff;--status-progress-text:#0060ad;
+  --status-review-ring:#f59e0b;--status-review-bg:#fef3c7;--status-review-text:#92400e;
+  --status-blocked-ring:#dc2626;--status-blocked-bg:#fee2e2;--status-blocked-text:#b91c1c;
+  --status-complete-ring:#16a34a;--status-complete-bg:#dcfce7;--status-complete-text:#166534;
+  --green-100:#dcfce7;--red-100:#fee2e2;--red-650:#b42318;
+  --border-brand-subtle:#cce7ff;
+  --bg-selection:#d6ecff; /* blue/150, Interaction states 20:8759: text selection (F36) */
+  --sh-panel:0 16px 48px rgb(17 24 39/.16); /* Elevation/Panel: search results */
+  --sh-card-hover:0 2px 8px rgb(17 24 39/.06); /* Elevation/Card Hover */
+  --sh-popover-strong:0 12px 32px rgb(17 24 39/.14); /* Elevation/Popover Strong: editor menus and the format bar */
+  /* Added, removed and changed text (C12), built from the Figma tokens above and the shared Tasky tokens */
+  --diff-add-bg:var(--bg-success-subtle);--diff-add-inline:var(--green-100);--diff-add-mark:var(--status-complete-ring);--diff-add-text:var(--status-complete-text);
+  --diff-del-bg:var(--bg-danger-subtle);--diff-del-inline:var(--red-100);--diff-del-mark:var(--bg-danger);--diff-del-text:var(--text-danger);
+  --diff-chg-mark:var(--status-review-ring);
+}
+@media (max-width:1023px){:root{
+  --doc-body:var(--doc-t-body);--doc-body-lh:var(--doc-t-body-lh);
+  --doc-h1:var(--doc-t-h1);--doc-h1-lh:var(--doc-t-h1-lh);--doc-h2:var(--doc-t-h2);--doc-h2-lh:var(--doc-t-h2-lh);--doc-h3:var(--doc-t-h3);--doc-h3-lh:var(--doc-t-h3-lh);
+  --doc-h4:var(--doc-t-h4);--doc-h4-lh:var(--doc-t-h4-lh);--doc-h5:var(--doc-t-h5);--doc-h5-lh:var(--doc-t-h5-lh);--doc-h6:var(--doc-t-h6);--doc-h6-lh:var(--doc-t-h6-lh);
+}}
+@media (max-width:767px){:root{
+  --doc-body:var(--doc-m-body);--doc-body-lh:var(--doc-m-body-lh);
+  --doc-h1:var(--doc-m-h1);--doc-h1-lh:var(--doc-m-h1-lh);--doc-h2:var(--doc-m-h2);--doc-h2-lh:var(--doc-m-h2-lh);--doc-h3:var(--doc-m-h3);--doc-h3-lh:var(--doc-m-h3-lh);
+  --doc-h4:var(--doc-m-h4);--doc-h4-lh:var(--doc-m-h4-lh);--doc-h5:var(--doc-m-h5);--doc-h5-lh:var(--doc-m-h5-lh);--doc-h6:var(--doc-m-h6);--doc-h6-lh:var(--doc-m-h6-lh);
+}}
+
+/* Shell */
+.skip{position:absolute;left:12px;top:-60px;min-height:44px;z-index:70;background:#fff;color:var(--text-link);font-weight:600;padding:10px 14px;border-radius:var(--r-md)}
+.skip:focus{top:12px;box-shadow:var(--sh-popover)} /* no shadow while it waits off screen, so nothing smudges the corner */
+.acct-top{display:none}
+.col{min-width:0;display:flex;flex-direction:column}
+.brand{gap:10px}.brand-sub{font-size:13px;font-weight:600;color:var(--text-secondary);padding-left:10px;border-left:1px solid var(--border-default);line-height:20px}
+.nav .navsub{margin-top:12px;font-size:13px;color:var(--text-tertiary)}
+.acct{cursor:default}.acct:hover{background:none}
+.acct span span{display:block;font-size:12px;line-height:16px;color:var(--text-muted)}
+/* Prototype role switcher, in Tasky field style: label, select, link (no warning colours) */
+.proto{margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);gap:6px}
+.proto>label{font-size:12px;font-weight:500;color:var(--text-tertiary);line-height:16px}
+.proto .selsm{min-width:0}
+.proto .link{align-self:flex-start;font-size:12px;min-height:24px}
+.top{gap:12px}
+.topsearch{width:520px}
+.newsop{margin-right:4px}
+.main:focus{outline:none}
+
+/* Tasky base components (tabs, notification list, unread dot, dropdown) now load from tasky-leave-base.css, before tasky.css,
+   so Tasky's spec wins (C05). Only SOP Library additions stay here. */
+/* Tabs: one style everywhere, Tasky .utabs (Figma Tab Bar 12:550: 40px tabs 24px apart on a 1px rule, 2px focus-blue underline).
+   Settings uses links, so a[aria-current] gets the same spec as button[aria-pressed] (C04). */
+.utabs a{flex:none;height:40px;padding:2px 2px 0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:500;color:var(--text-tertiary);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.utabs a:hover{color:var(--text-primary)}
+.utabs a[aria-current]{font-weight:600;color:var(--text-primary);border-color:var(--border-focus)}
+.utabs a:focus-visible{box-shadow:inset 0 0 0 2px var(--border-focus)}
+.utabs button{white-space:nowrap}
+/* Unread count: 12px minimum (justified addition) */
+.count.red{font-size:12px}
+
+/* Key cap (Figma Mention and key cap 11:727, Key Cap 11:629): 22px, 6px radius, bg/muted, border/default, Inset/Key Cap.
+   Figma's text is Caption/Medium 11px; kept at 12px for the SOP Library's 12px minimum (10-Figma-Compliance K4). */
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border:1px solid var(--border-default);border-radius:var(--r-sm);background:var(--bg-muted);box-shadow:inset 0 -1px 0 var(--border-default);font:500 12px/1 Inter,system-ui,sans-serif;color:var(--text-secondary);white-space:nowrap}
+/* Text area 10:439 and Comment composer 17:6627: 8px radius (radius/md), 12px padding (F38) */
+textarea.inp{border-radius:var(--r-md);padding:12px}
+
+/* Quick results under the top bar search: Tasky Figma Search results 15:3553 (Popover/Search Results 15:3505).
+   12 px radius, Elevation/Panel, overline group headers with a count, 8 px rows with a 28 px icon tile (F17).
+   Rows stay 44 px tall so they're easy to tap. */
+.qpop{position:absolute;top:calc(100% + 4px);left:0;right:0;max-width:560px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-panel);padding:6px;z-index:40;display:flex;flex-direction:column}
+.qpop[hidden]{display:none}
+.qpop .qgrp{display:flex;flex-direction:column}
+.qpop .qsec{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 6px;font-size:12px;line-height:16px;color:var(--text-tertiary)}
+.qpop .qsec span:first-child{font-weight:600;letter-spacing:.05em;text-transform:uppercase} /* Overline/Filter, at the 12 px minimum (D5) */
+.qpop a{display:flex;align-items:center;gap:12px;min-height:44px;padding:3px 10px;border-radius:var(--r-md);color:var(--text-primary)}
+.qpop a:hover,.qpop a:focus-visible{background:var(--bg-hover);box-shadow:none}
+.qpop a:focus-visible{box-shadow:inset 0 0 0 2px var(--border-focus)}
+.qpop .qtile{flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--r-md);background:var(--bg-hover);color:var(--text-tertiary)}
+.qpop a:hover .qtile,.qpop a:focus-visible .qtile{background:var(--bg-page)}
+.qpop a>span:last-child{min-width:0}
+.qpop a b{display:block;font-size:14px;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qpop a small{display:block;font-size:12px;line-height:18px;color:var(--text-tertiary)}
+.qpop .qall{min-height:36px;color:var(--text-link);font-weight:500;border-top:1px solid var(--border-hairline);border-radius:0 0 var(--r-md) var(--r-md);margin-top:4px}
+.qpop .qhint{padding:8px 10px;color:var(--text-tertiary)}
+
+::selection{background:var(--bg-selection)}
+/* Chips: a neutral outline for document types, so type never reads as status */
+.chip.type{font-weight:500;box-shadow:none}
+/* Only two types (product owner). Light fills from the Tasky palette, kept apart from the status colours (user, 2 Dec 2026). */
+.chip.type-sop{background:var(--type-sop-bg,#e6f4ff);color:var(--type-sop-text,#0060ad)}
+.chip.type-policy{background:var(--type-policy-bg,#f3e8ff);color:var(--type-policy-text,#6b21a8)}
+/* Status chips: the five Figma statuses (Status chip 11:477, 24 px, 6 px radius, 12/600), from the status tokens.
+   SOP states use .st-* through STATE in js/ui.js; the older info/warn/bad/ok names (waiting, escalated, overdue) use the same tokens (F10, F36). */
+.chip,.chip.st-todo{background:var(--status-todo-bg);color:var(--status-todo-text)}
+.chip.info,.chip.st-progress{background:var(--status-progress-bg);color:var(--status-progress-text)}
+.chip.warn,.chip.st-review{background:var(--status-review-bg);color:var(--status-review-text)}
+.chip.bad,.chip.st-blocked{background:var(--status-blocked-bg);color:var(--status-blocked-text)}
+.chip.ok,.chip.st-complete{background:var(--status-complete-bg);color:var(--status-complete-text)}
+/* Status ring (Status Ring 11:446): 14 px in rows and cards, 12 px in sub-rows, 2 px ring, Complete is filled */
+.ring{flex:none;display:inline-block;box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:2px solid var(--status-todo-ring);background:var(--bg-page)}
+.ring.r12{width:12px;height:12px}
+.ring.st-progress{border-color:var(--status-progress-ring)}
+.ring.st-review{border-color:var(--status-review-ring)}
+.ring.st-blocked{border-color:var(--status-blocked-ring)}
+.ring.st-complete{border-color:var(--status-complete-ring);background:var(--status-complete-ring)}
+/* Filter chip (Figma Filter chip 12:631): 28 px pill. Off: white, border/default, 12/500 text/muted. Hover: border/brand-hover.
+   On: bg/brand-tint, border/focus, 12/600 text/brand. Used for SOP tags (off) and the Library's active filters (on) (F08, F09). */
+.fchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--border-default);border-radius:var(--r-full);background:var(--bg-page);font-size:12px;font-weight:500;line-height:16px;color:var(--text-muted);white-space:nowrap}
+.fchip:hover{border-color:var(--border-brand-hover);color:var(--text-muted)}
+.fchip.on{background:var(--bg-brand-tint);border-color:var(--border-focus);font-weight:600;color:var(--text-brand)}
+.fchip.on:hover{border-color:var(--border-focus);background:var(--bg-brand-subtle)}
+.fchip .ic{flex:none;width:14px;height:14px;margin-right:-2px}
+.fchip:focus-visible{box-shadow:var(--focus-ring);outline:none}
+/* Messages (product owner, 2 Dec 2026: no callout boxes anywhere). Plain 13/20 text; errors in text/danger. */
+.msg{margin:0;font-size:13px;line-height:20px;color:var(--text-secondary)}
+.msg.bad{color:var(--text-danger)}
+/* Tables (Figma Task Table/Header 17:4675): 38 px header, 12/500 text/tertiary on bg/subtle with a border/subtle rule (F04) */
+thead th{height:38px;border-bottom:1px solid var(--border-subtle)}
+/* Table rows hover with bg/subtle, whole-row links included (Figma Interaction states 20:8759; K2, F37) */
+tr.rowlink:hover>td{background:var(--bg-subtle)}
+
+/* SOP rows (Home, Library, related lists) */
+.doclist{display:flex;flex-direction:column}
+.drow{align-items:flex-start;padding:14px 20px}
+.dmain{min-width:0;flex:1}
+.dtitle{font-size:14px;font-weight:500;line-height:20px;color:var(--text-primary)}
+.dsum{margin-top:2px;color:var(--text-tertiary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:var(--measure)}
+.dsum mark{background:var(--bg-warning-subtle);color:var(--text-primary);border-radius:2px;padding:0 1px}
+.dmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:13px;line-height:18px;color:var(--text-tertiary)}
+.drow .r{padding-top:1px}
+
+/* SOP tiles in a grid (Home, Library browse). Three columns on wide screens, two on tablets, one on phones. */
+.sopgrid-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media (min-width:1600px){.sopgrid-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tsop{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;padding:16px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);transition:border-color .15s,box-shadow .15s}
+.tsop:hover{border-color:var(--border-brand-hover);box-shadow:var(--sh-card-hover)} /* Figma Interaction states 20:8759: Card hover (C13) */
+.tsop:has(.ts-title:focus-visible){box-shadow:var(--focus-ring)} /* the title link, not the More actions button */
+.ts-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}
+.ts-title{font-size:15px;font-weight:600;line-height:21px;color:var(--text-primary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ts-title:focus-visible{box-shadow:none;outline:none}
+.ts-title::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.ts-sum{color:var(--text-tertiary);line-height:20px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ts-meta{margin-top:auto;padding-top:10px;border-top:1px solid var(--border-hairline);display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;line-height:18px;color:var(--text-tertiary)}
+.ts-empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px;border:1px dashed var(--border-strong);border-radius:var(--r-xl);color:var(--text-secondary)}
+.ts-empty b{font-size:14px;color:var(--text-primary)}.ts-empty p{color:var(--text-tertiary)}
+.hsec{margin-bottom:28px}
+.hsec-h{display:flex;align-items:center;gap:8px;min-height:36px;margin-bottom:10px}
+/* Group headings on Figma styles: Title/Semibold 16 and Lead/Semibold 15, with Figma line heights 22 and 21 (F03) */
+.hsec-h h2,.hsec-h h3{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;line-height:22px}
+.hsec-h h3{line-height:21px}
+.count{line-height:18px}
+.hsec-h h3{font-size:15px}
+.hsec-h .showall{margin-left:auto;padding:0;min-height:36px}
+@media (max-width:1279px){.sopgrid-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:767px){.sopgrid-tiles{grid-template-columns:minmax(0,1fr)}.tsop{padding:14px}.hsec-h .showall{min-height:44px}}
+@media (prefers-reduced-motion:reduce){.tsop{transition:none}}
+
+/* ---------- Home (product owner, 28 Dec 2026): the greeting in bold, the overview cards, then the Documents card (your
+   department first) beside Recently viewed, Recently updated and Browse by department.
+   One column below a 960 px wide page; from 960 px the documents take the left and a 320 to 400 px side column the right.
+   8 px spacing. Neutral surfaces only: no tinted boxes (user, 2 Dec 2026). ---------- */
+.v-home{container:home/inline-size}
+.hm-head{margin-bottom:24px}
+.v-home .hm-head h1{font-weight:700} /* the greeting is bold; other page titles keep 600 */
+/* Columns. The tile grid follows the width of its own column: one, two or three tiles across. */
+.hm-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+.hm-main{container:hm-main/inline-size;min-width:0}
+.hm-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* Two columns: the Documents card and the side column end at the same line (user, 28 Dec 2026). The side column's last card
+   grows to fill; while home.js measures, the stretch is switched off (.hm-measuring). */
+@container home (min-width:960px){
+  .hm-cols{grid-template-columns:minmax(0,1fr) clamp(320px,32%,400px);gap:24px;align-items:stretch}
+  .hm-main{display:flex;flex-direction:column}
+  .hm-main>.hm-docs{flex:1 1 auto}
+  .hm-side>.card:last-child{flex:1 1 auto}
+  .hm-cols.hm-measuring{align-items:start}
+  .hm-measuring .hm-main>.hm-docs,.hm-measuring .hm-side>.card:last-child{flex:none}
+}
+.v-home .hm-main .sopgrid-tiles{grid-template-columns:minmax(0,1fr)}
+@container hm-main (min-width:540px){.v-home .hm-main .sopgrid-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container hm-main (min-width:1000px){.v-home .hm-main .sopgrid-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Overview: separate cards, one per figure (product owner, 29 Dec 2026), light grey (bg/muted) with a 1 px stroke and the
+   12 px radius of the Documents and Recently updated cards. Count-only: the label with its status dot (Submitted amber, Revision blue, review
+   due orange, Approved green; grey at zero), then the number large. Proportional figures, so a lone digit sits like the
+   Inter text around it.
+   Each card is a link: hover turns it white with the Tasky card hover (Figma Interaction states 20:8759, C13), as on the
+   document tiles, and slides in an arrow; pressed is bg/hover; keyboard focus is the focus ring.
+   Below 600 px of page: compact cards, label left and number right. From 600 px side by side; four go two by two until 880 px. */
+.hm-over{margin-bottom:32px}
+.hm-stats{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:0;list-style:none}
+@container home (min-width:600px){.hm-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.hm-stats.n4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container home (min-width:880px){.hm-stats.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container home (min-width:960px){.hm-over{margin-bottom:24px}}
+.hm-stats>li{min-width:0}
+.hm-stat{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;height:100%;min-height:52px;padding:14px 16px;border:1px solid var(--border-default);border-radius:var(--r-xl);background:var(--bg-muted);color:var(--text-primary);transition:background-color .15s,border-color .15s,box-shadow .15s}
+@container home (min-width:600px){.hm-stat{flex-direction:column;align-items:stretch;gap:12px;padding:20px}}
+.hm-stat:hover{background:var(--bg-page);border-color:var(--border-brand-hover);box-shadow:var(--sh-card-hover)}
+.hm-stat:active{background:var(--bg-hover);box-shadow:none}
+.hm-stat:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.hm-stat-h{display:flex;align-items:flex-start;gap:8px;min-width:0;font-size:13px;line-height:20px;font-weight:500;color:var(--text-muted);text-wrap:balance}
+@container home (min-width:600px){.hm-stat-h{padding-right:24px}}
+.hm-dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--status-todo-ring)}
+.hm-dot.t-review{background:var(--status-review-ring)}
+.hm-dot.t-progress{background:var(--status-progress-ring)}
+.hm-dot.t-due{background:var(--icon-warning)}
+.hm-dot.t-complete{background:var(--status-complete-ring)}
+.hm-stat-n{flex:none;font-size:20px;line-height:24px;font-weight:600;letter-spacing:-.01em}
+@container home (min-width:600px){.hm-stat-n{font-size:32px;line-height:40px;letter-spacing:-.02em}}
+.hm-stat.zero .hm-stat-n{color:var(--text-tertiary)}
+.hm-go{display:none}
+@container home (min-width:600px){
+  .hm-go{position:absolute;top:22px;right:18px;display:flex;color:var(--text-tertiary);opacity:0;transform:translateX(-4px);transition:opacity .15s,transform .15s}
+  .hm-stat:is(:hover,:focus-visible) .hm-go{opacity:1;transform:none;color:var(--text-brand)}
+}
+
+/* Documents card (product owner, 28 Dec 2026): every group in one card, like Recently updated beside it. Groups split by
+   hairlines; List rows run edge to edge, Grid tiles sit inside the card's padding. */
+.hm-docs .hsec{margin:0;padding-top:16px}
+.hm-docs .hsec+.hsec{border-top:1px solid var(--border-subtle)}
+.hm-docs .hsec-h{margin:0;padding:0 20px 8px}
+.hm-docs .hm-list{border-top:1px solid var(--border-subtle)}
+.hm-docs .hsec:last-child .hm-list .drow:last-child{border-radius:0 0 var(--r-xl) var(--r-xl)}
+.hm-docs .hm-grid{padding:8px 20px 20px}
+.hm-docs .ts-empty{margin:8px 20px 20px}
+@media (max-width:767px){.hm-docs .hsec-h{padding:0 16px 8px}.hm-docs .hm-grid{padding:8px 16px 16px}.hm-docs .ts-empty{margin:8px 16px 16px}}
+.v-home .hsec-h{flex-wrap:wrap}
+.v-home .hsec-h h3{align-items:baseline;gap:8px;font-size:16px;line-height:22px}
+.hsec-n{font-size:13px;line-height:20px;font-weight:400;color:var(--text-tertiary)}
+.hsec-tools{margin-left:auto;display:flex;align-items:center;gap:16px}
+
+/* Status: the Tasky status ring and the status name, in the colours of the status chips (STATE in ui.js) */
+/* More actions: a 28 px icon button (44 px on touch) above the whole-row link, and a menu under it, or above it near the bottom */
+.dmore{position:absolute;z-index:2}
+.dmore.open{z-index:6} /* the open menu sits above the later rows' buttons (toggleShellMenu in js/app.js) */
+.dmbtn{color:var(--text-tertiary)}
+.dmbtn:hover,.dmbtn[aria-expanded=true]{background:var(--bg-hover);color:var(--text-primary)}
+.dmenu{right:0;top:calc(100% + 4px);width:224px}
+.dmenu.up{top:auto;bottom:calc(100% + 4px)}
+/* Tiles: type, status and any review chip on top; owner on the left of the footer, the date on the right */
+.rtile>.dmore{top:12px;right:12px}
+.rtile .ts-top{flex-wrap:wrap;justify-content:flex-start;gap:4px 12px;padding-right:32px}
+.rtile .ts-meta .ddate{margin-left:auto}
+/* List rows: title and one line of summary, then owner, status and date in columns that line up from row to row */
+.v-home .liblist .drow.rrow{padding-right:56px}
+.v-home .liblist .drow.rrow .dmain{display:block}
+.v-home .liblist .drow.rrow .r{align-self:flex-start;padding-top:0}
+.rrow>.dmore{top:10px;right:12px}
+.dcells{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:8px;font-size:13px;line-height:18px;color:var(--text-tertiary)}
+.dcell{min-width:0}
+.dsub{display:block}
+/* Narrow lists (phones, narrow tablets): the type tag goes above the title, so the text gets the full width */
+@container hm-main (max-width:599px){.v-home .liblist .drow.rrow{flex-direction:column;gap:8px}.v-home .liblist .drow.rrow .dtype{width:auto;margin-left:0;align-self:flex-start}}
+@container hm-main (min-width:600px){.dcells{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:baseline}}
+.rrow .dtitle:focus-visible{box-shadow:none}
+.rrow:has(.dtitle:focus-visible){box-shadow:inset 0 0 0 2px var(--border-focus)}
+
+/* Side cards: SOP rows (type first), a little tighter than the Library's, one line of summary */
+.hm-card>header h2{display:flex;align-items:center;gap:8px}
+.hm-card .drow{padding:12px 16px}
+.hm-card .drow .dtype{width:60px}
+.hm-card .dsum{-webkit-line-clamp:1;line-clamp:1}
+.hm-card .dmeta{gap:4px 12px;margin-top:4px}
+.hm-card .dmeta>span{white-space:nowrap}
+.hm-card .dmeta .chip{height:20px;padding:0 6px}
+.hm-chg{position:relative;z-index:1}
+/* Browse by department: one list, your department first and marked; counts say "documents" */
+.hm-depts{display:flex;flex-direction:column;gap:2px;padding:8px}
+@container home (min-width:600px) and (max-width:959px){.hm-depts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px}}
+.hm-depts>li{min-width:0}
+.hm-dept{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 12px;border-radius:var(--r-md);color:var(--text-primary);transition:background-color .15s}
+.hm-dept-n{display:flex;flex-direction:column;min-width:0}
+.hm-dept-n b{font-size:14px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
+.hm-dept-c{flex:none;font-size:13px;line-height:20px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+a.hm-dept:hover{background:var(--bg-hover);color:var(--text-primary)}
+a.hm-dept:active{background:var(--bg-pressed)}
+.hm-dept.mine{background:var(--bg-brand-row)}
+.hm-dept.mine b{font-weight:600}
+a.hm-dept.mine:hover{background:var(--bg-brand-tint)}
+.hm-dept.off b,.hm-dept.off .hm-dept-c{color:var(--text-tertiary)}
+@media (max-width:1023px),(pointer:coarse){
+  .hm-chg{padding:4px 0}.hm-card>header .link{display:inline-flex;align-items:center;min-height:44px}
+  .v-home .liblist .drow.rrow{padding-right:64px}
+  .rrow>.dmore{top:6px;right:8px}
+  .rtile>.dmore{top:6px;right:6px}
+  .rtile .ts-top{padding-right:40px;min-height:32px}
+}
+@media (prefers-reduced-motion:reduce){.hm-stat,.hm-dept,.hm-go{transition:none}}
+/* End of Home. Shared by the Library and Approvals: */
+.showall{display:inline-flex;align-items:center;min-height:36px;padding:0 20px 12px}
+.worklist .li{padding:12px 20px}
+.worklist .r{display:flex;align-items:center;gap:8px}
+.dgroup{border:1px solid var(--border-subtle);border-radius:var(--r-xl);margin-bottom:var(--page-gap);background:#fff}
+.dgroup>header{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;border-bottom:1px solid var(--border-subtle)}
+.dgroup>header h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.dgroup>header .showall{margin-left:auto;padding:0}
+.empty-act{margin-top:14px;display:flex;justify-content:center;gap:8px}
+.empty p{max-width:52ch;margin:6px auto 0}
+
+/* Prose: SOP text in the reader, editor, preview and diff. Uses only the Admin's reading styles (BR-02). */
+.prose{font-size:var(--doc-body);line-height:var(--doc-body-lh);color:var(--doc-text);max-width:var(--measure);overflow-wrap:anywhere}
+.prose>*:first-child{margin-top:0}
+/* Figma Rich text 19:7773 weights, colours and tracking, at the configurable reading sizes (decision D1): H1 700 at -1%,
+   H2 600 at -1%, H3 and lower 600 with no tracking; H4 and H5 in the body colour (Figma H4 is text/secondary), H6 muted. */
+.prose h1,.prose h2,.prose h3,.prose h4,.prose h5,.prose h6{color:var(--doc-heading);font-weight:600;margin:1.5em 0 .5em;scroll-margin-top:88px;letter-spacing:0}
+.prose h1{font-weight:700;letter-spacing:-.01em}.prose h2{letter-spacing:-.01em}.prose h4,.prose h5{color:var(--doc-text)}
+.prose h1{font-size:var(--doc-h1);line-height:var(--doc-h1-lh)}.prose h2{font-size:var(--doc-h2);line-height:var(--doc-h2-lh)}.prose h3{font-size:var(--doc-h3);line-height:var(--doc-h3-lh)}
+.prose h4{font-size:var(--doc-h4);line-height:var(--doc-h4-lh)}.prose h5{font-size:var(--doc-h5);line-height:var(--doc-h5-lh)}.prose h6{font-size:var(--doc-h6);line-height:var(--doc-h6-lh);color:var(--doc-muted)}
+.prose p,.prose ul,.prose ol,.prose table,.prose pre,.prose blockquote{margin:0 0 1em}
+.prose ul{list-style:disc;padding-left:1.5em}.prose ol{list-style:decimal;padding-left:1.6em}
+.prose li{margin:.3em 0}.prose li>ul,.prose li>ol{margin:.3em 0 0}
+.prose strong{font-weight:600;color:var(--doc-heading)}
+.prose a{color:var(--doc-link);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.prose a:hover{text-decoration-thickness:2px}
+.prose table{display:block;overflow-x:auto;width:max-content;max-width:100%;border-collapse:collapse;font-size:.9em;line-height:1.5}
+.prose th,.prose td{height:auto;padding:8px 12px;border:1px solid var(--border-default);white-space:normal;vertical-align:top;text-align:left;color:var(--doc-text);min-width:120px}
+.prose th{background:var(--bg-subtle);font-weight:600;color:var(--doc-heading);font-size:1em}
+.prose tbody tr:hover{background:none}
+/* Code, code block, quote and divider as in Figma Rich text (F06). Code stays monospace, as the Figma component notes say. */
+.prose code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;background:var(--bg-hover);color:var(--red-650);padding:1px 5px;border:1px solid var(--border-default);border-radius:var(--r-xs)}
+.prose pre{white-space:pre-wrap;background:var(--bg-hover);color:var(--text-primary);padding:10px 12px;border:1px solid var(--border-default);border-radius:var(--r-md)}
+.prose pre code{background:none;color:inherit;padding:0;border:0}
+.prose blockquote{border-left:3px solid var(--border-strong);padding:2px 0 2px 12px;color:var(--doc-muted)}
+.prose hr{border:0;border-top:1px solid var(--bg-pressed);margin:2em 0}
+.prose ul.contains-task-list{list-style:none;padding-left:0}
+.prose li.task-list-item{display:flex;gap:10px;align-items:flex-start}
+.prose li.task-list-item>input{flex:none;width:16px;height:16px;margin:calc((var(--doc-body-lh) - 16px) / 2) 0 0;accent-color:var(--bg-brand)} /* Figma Checkbox 10:316: 16px (C08) */
+.prose .removed-mark{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--border-strong);border-radius:var(--r-md);color:var(--doc-muted);font-size:13px;line-height:18px;background:var(--bg-subtle)}
+.prose mark{background:var(--bg-warning-subtle);color:inherit}
+
+/* Diff: added and removed text (FR-31, FR-38). Colour is never the only signal: added text is underlined, removed text is struck through, and changed blocks get a side bar. */
+.prose .dadd,.prose .ddel,.prose .dchg{position:relative;border-radius:var(--r-xs)}
+/* Change marks: a tint and the +/− sign only, no left border (user, 28 Dec 2026) */
+.prose .dadd{background:var(--diff-add-bg);padding-left:12px;margin-left:-12px}
+.prose .ddel{background:var(--diff-del-bg);padding-left:12px;margin-left:-12px;color:var(--diff-del-text);text-decoration:line-through}
+.prose .dchg{padding-left:12px;margin-left:-12px}
+.prose ins{background:var(--diff-add-inline);color:var(--diff-add-text);text-decoration:underline;text-decoration-color:var(--diff-add-mark);text-underline-offset:2px}
+.prose del{background:var(--diff-del-inline);color:var(--diff-del-text);text-decoration:line-through}
+.prose ul.dlist,.prose ol.dlist{margin-bottom:0}.prose ul.dlist+:not(.dlist),.prose ol.dlist+:not(.dlist){margin-top:1em}
+.prose .dsame.task-list-item,.prose .dadd.task-list-item{display:flex}
+
+/* "Who will approve this" card, shared by submit and review */
+/* Neutral: a hairline border on the page background, no tint (no callout boxes: product owner, 2 Dec 2026) */
+.routecard{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--border-subtle);border-radius:var(--r-xl);background:var(--bg-page)}
+.routecard h3{font-size:13px;font-weight:600;color:var(--text-primary)}
+.routecard p{color:var(--text-secondary);font-size:14px;line-height:21px}
+.routecard small{color:var(--text-muted)}
+.routesteps{display:flex;flex-direction:column;gap:10px}
+.routesteps li{display:flex;align-items:center;gap:10px}
+
+/* Not found and No access: Tasky Auth/No Access 19:7359 ("/no-access and not found"). A left-aligned 480 px column:
+   Heading/Display 26 px bold at −2%, Lead/Regular 15 px in text/muted, then one 48 px primary button (F25). */
+.nf{max-width:480px;margin:48px 0 0;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.nf h1{font-size:26px;font-weight:700;line-height:34px;letter-spacing:-.02em;color:var(--text-primary)}
+.nf p{color:var(--text-muted);font-size:15px;line-height:22px}
+.nf p small{font-size:12px;color:var(--text-tertiary)}
+.nfsearch{width:100%;height:44px;margin-top:24px}
+.nfact{display:flex;flex-direction:column;gap:12px;margin-top:24px}
+.nfsearch+.nfact{margin-top:12px}
+.nfact .btn{height:48px;width:100%;font-size:15px;border-radius:var(--r-lg)}
+.nflinks{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
+
+.dlg-intro{color:var(--text-secondary);margin-bottom:14px}
+
+@media (max-width:1023px){
+  /* Who you are stays at the foot of the drawer, as the Account switcher in Figma's Mobile drawer 19:7793 (replaces QA 6.1.2's top block) */
+  .topsearch{width:auto;flex:1}
+}
+/* The whole SOP row is the link target, so taps land easily (QA F13). The title link stays the only focus stop. */
+.drow{position:relative}
+.drow .dtitle::after{content:"";position:absolute;inset:0}
+.drow:hover{background:var(--bg-subtle)}
+@media (max-width:767px){
+  .topsearch{height:44px}.showall{min-height:44px}
+  /* New SOP stays in the phone header as Figma's compose icon button (U44, Mobile/Header 19:7480) */
+  .newsop{display:none}
+  .drow{padding:12px 16px}.worklist .li{flex-wrap:wrap;padding:12px 16px}.worklist .r{width:100%;justify-content:space-between}
+  .showall{padding:0 16px 12px}
+  .dgroup>header{padding:0 16px}
+}
+/* ---------- QA fixes, 1 Dec 2026 (05-Responsive-QA.md, 06-Prototype-UX-Audit.md) ---------- */
+/* Examples in empty fields are readable (U45) */
+.inp::placeholder,.search input::placeholder,.field em{color:var(--text-tertiary)}
+/* Menu: the Tasky menu icon button, as in the HRMS (U42; Tasky added the icon on 1 Dec 2026) */
+.menu-btn{flex:none}
+@media (min-width:1024px){.menu-btn{display:none}}
+/* Icon buttons don't stay grey after a tap on touch screens (U42) */
+@media (hover:none){.iconbtn:hover{background:none}}
+/* A heading that gets focus after a page change doesn't show a ring (U43) */
+.main :is(h1,h2)[tabindex="-1"]:focus,.main :is(h1,h2)[tabindex="-1"]:focus-visible{box-shadow:none;outline:none}
+/* Tables that scroll sideways can be reached with Tab (R09) */
+.tw.scrolls:focus-visible,.prose table.dtable[tabindex]:focus-visible{box-shadow:var(--focus-ring);outline:none}
+/* Strips that scroll sideways fade at the right edge while more is hidden (R08) */
+.more-right{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
+/* Dialogs never grow taller than the screen; the body scrolls and the buttons stay in view (R13) */
+.dlg{max-height:calc(100dvh - 80px);display:flex;flex-direction:column}
+.dlg>header{flex:none}
+.dlg>form{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.dlg>form>.body{overflow:auto;min-height:0;flex:1 1 auto}
+.dlg>form>footer{flex:none}
+@media (max-width:767px){.dlg{max-height:calc(100dvh - 48px)}}
+
+/* Phone and tablet menu drawer: the whole panel scrolls, links keep their height (R04) */
+@media (max-width:1023px){
+  .side{overflow-y:auto}
+  .side .nav{flex:none;overflow:visible}
+  .nav a{flex:none}
+  .sidefoot{margin-top:auto}
+}
+
+/* 44 px tap targets on phones, tablets and touch screens (R03, R07). Layout changes stay at 767 px. */
+@media (max-width:1023px),(pointer:coarse){
+  .top .iconbtn,.iconbtn.sm,.dlg header .iconbtn{min-width:44px;min-height:44px}
+  .btn,.menu-btn{min-height:44px}
+  .topsearch{height:44px}
+  .nav a{height:44px}
+  .seg button,.seg a{min-height:44px}
+  .utabs button,.utabs a{min-height:44px}
+  .link:where(button){min-height:44px;display:inline-flex;align-items:center}
+  .crumb a{min-height:44px;display:inline-flex;align-items:center}
+  input.inp,select.inp,.selbtn{min-height:44px}
+  .radio,.selpop button{min-height:44px}
+  .qpop .qall{min-height:44px}
+  .showall,.hsec-h .showall{min-height:44px}
+  /* Links that stand on their own line (R07) */
+  .blocklink{display:inline-flex;align-items:center;min-height:44px}
+}
+
+/* Text is at least 12 px (R06, U45) */
+
+/* ---------- Design fix pass, 2 Dec 2026 (07-Design-Fix-Pass.md) ---------- */
+/* Unselected segmented buttons reach 4.5:1 on the grey track (D05) */
+.seg button:not([aria-pressed=true]),.seg a:not([aria-current]){color:var(--text-muted)}
+/* Breadcrumb links don't wrap onto two lines; the current page name takes the squeeze (D09) */
+.crumb a{flex:none;white-space:nowrap}
+.crumb b{min-width:0}
+/* Links inside a sentence keep the sentence on one line; padding gives the 44 px hit area instead (D08) */
+@media (max-width:1023px),(pointer:coarse){
+  .blocklink{display:inline;min-height:0;padding:12px 0}
+}
+/* Standalone links on empty and not-found states are 44 px tall on touch screens (D10) */
+@media (max-width:1023px),(pointer:coarse){
+  .nflinks .link{display:inline-flex;align-items:center;min-height:44px}
+}
+
+/* ---------- Design system compliance, 2 Dec 2026 (08-Design-System-Compliance.md; Tasky Figma file brmmw0xutxlMLru66I7xBQ) ---------- */
+/* Links (C16): standalone links follow Tasky .link (blue, 500, no underline). Links inside running text are underlined,
+   because link blue against body text is only 2.04:1 (WCAG 1.4.1). One rule for the whole app. */
+:is(.msg,.help,.libcorr,.dwhere,.libpop,.vhead p,.as-errs) a:not(.btn){text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.msg a:not(.btn){color:inherit;font-weight:600}
+/* Change legend (C12): one definition for Review and What changed, in the --diff-* tokens */
+.lg{align-self:flex-start;padding:2px 8px;white-space:nowrap;border-radius:var(--r-xs);font-size:13px;font-weight:500;line-height:20px;text-decoration:none}
+.lg-add{background:var(--diff-add-bg);color:var(--diff-add-text)}
+.lg-add u{text-decoration-color:var(--diff-add-mark);text-underline-offset:2px}
+.lg-del{background:var(--diff-del-bg);color:var(--diff-del-text)}
+.lg-chg{background:var(--bg-warning-light,#fffbeb);color:var(--text-warning-strong,#92400e)}
+/* Dropdown: the Tasky select (js/select.js). Filters and table cells use .selsm (34px, Figma Select 10:243 size 34);
+   form fields 40px. Options that can't be picked are dimmed. (C03, C09) */
+.selpop button[aria-disabled=true]{opacity:.4;cursor:not-allowed}
+.selpop button[aria-disabled=true]:hover{background:none}
+/* Checkbox rows: Tasky .check everywhere (Figma Checkbox 10:316). 44px rows on touch screens and below 1024px (C08) */
+@media (max-width:1023px),(pointer:coarse){
+  .check{min-height:44px;align-items:center}
+  .check input{margin-top:0}
+}
+/* Phone and tablet drawer: Figma Mobile drawer 19:7793 is 88% of the screen, up to 384px (tasky-base.css has 280px) */
+@media (max-width:1023px){.side{width:min(88vw,384px)}}
+
+/* ---------- Sidebar: drawer close button and collapsed rail (09-Design-Improvements.md, 2 Dec 2026) ----------
+   Matches the Tasky Figma file: Sidebar 17:6567, Collapsed sidebar 17:6571, Mobile drawer 19:7793, Tooltip 12:751.
+   Below 1024 px: the menu icon in the top bar opens the drawer; a 44 px close (x) button at the right of the drawer's logo row shuts it.
+   1024 px and wider: a 34 px Collapse Sidebar button at the right of the logo row shrinks the sidebar to a 64 px icon rail;
+   in the rail the same button (Expand Sidebar icon) heads the rail and widens it again. */
+.side-x,.side-tog{display:none}
+.side>.side-x{position:absolute;top:10px;right:6px;z-index:1;width:44px;height:44px}
+.top>.menu-btn{margin-left:-6px}
+/* Tasky tooltip (Tooltip 12:751, Elevation/Tooltip): white, 12 px medium, shown on hover and keyboard focus */
+.side .tip{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);padding:6px 10px;background:#fff;border:1px solid var(--border-default);border-radius:var(--r-md);box-shadow:0 8px 24px rgb(17 24 39/.12),0 1px 3px rgb(17 24 39/.06);font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);white-space:nowrap;opacity:0;pointer-events:none;z-index:40;transition:opacity .12s}
+@media (max-width:1023px){
+  .side>.side-x{display:inline-flex}
+  .side .brand{padding-right:56px}
+}
+@media (min-width:1024px){
+  .side>.side-tog{display:inline-flex;position:absolute;top:15px;right:12px;width:34px;height:34px;z-index:1;color:var(--text-tertiary)}
+  .side-tog .ic{width:20px;height:20px}
+  .side-tog .ic+.ic{display:none}
+  .side-tog:is(:hover,:focus-visible) .tip{opacity:1}
+  /* The logo row leaves room for the button */
+  .side .brand{padding:0 54px 0 16px;gap:8px;white-space:nowrap;overflow:hidden}
+  .side .brand>svg{height:20px;flex:none}
+  .side .brand-sub{padding-left:8px}
+  .shell{transition:grid-template-columns .2s ease}
+  .nav a,.sidefoot .acct{white-space:nowrap;overflow:hidden}
+  /* Collapsed rail (17:6571): 64 px, 40 x 36 icon items, 2 px apart, 20 px under the logo row; avatar at the foot */
+  .siderail{grid-template-columns:64px minmax(0,1fr)}
+  .siderail .side{padding-top:84px}
+  .siderail .side::before{content:"";position:absolute;left:0;right:0;top:63px;border-top:1px solid var(--border-subtle)}
+  .siderail .brand{display:none}
+  .siderail .side>.side-tog{right:auto;left:14px}
+  .siderail .side-tog .ic{display:none}.siderail .side-tog .ic+.ic{display:block}
+  .siderail .nav{overflow:visible}
+  .siderail .nav a{position:relative;overflow:visible;width:40px;height:36px;padding:0;gap:0;justify-content:center}
+  .siderail .nav a .nav-l{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);padding:6px 10px;background:#fff;border:1px solid var(--border-default);border-radius:var(--r-md);box-shadow:0 8px 24px rgb(17 24 39/.12),0 1px 3px rgb(17 24 39/.06);font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);white-space:nowrap;opacity:0;pointer-events:none;z-index:40;transition:opacity .12s}
+  .siderail .nav a:is(:hover,:focus-visible) .nav-l{opacity:1}
+  /* Count badge on the icon (Nav Item/Collapsed, State=Unread) */
+  .siderail .nav .count{position:absolute;left:22px;top:2px;min-width:18px;height:18px;padding:0 4px;margin:0;border:2px solid var(--bg-subtle);background:var(--bg-accent);color:#fff;font-size:10px;font-weight:700;line-height:1}
+  .siderail .sidefoot{border-top:0;padding:0 0 14px;display:flex;justify-content:center}
+  .siderail .sidefoot .proto{display:none}
+  .siderail .sidefoot .acct{position:relative;overflow:visible;width:auto;padding:0;gap:0}
+  .siderail .sidefoot .acct>span:not(.av){position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);padding:6px 10px;background:#fff;border:1px solid var(--border-default);border-radius:var(--r-md);box-shadow:0 8px 24px rgb(17 24 39/.12),0 1px 3px rgb(17 24 39/.06);color:var(--text-secondary);white-space:nowrap;opacity:0;pointer-events:none;z-index:40;transition:opacity .12s}
+  .siderail .sidefoot .acct:hover>span:not(.av){opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.shell,.side .tip,.nav-l,.acct>span{transition:none}}
+
+/* Search fields: the field shows focus (blue border and glow), not the input inside it. User request, 2 Dec 2026. */
+.search input:focus,.search input:focus-visible{outline:none;box-shadow:none}
+
+/* ---------- Figma fix pass S: shell, Settings, mobile and states (10-Figma-Compliance.md, 2 Dec 2026) ----------
+   Tasky Figma file brmmw0xutxlMLru66I7xBQ. Figma wins over the HRMS CSS. */
+:root{--sh-panel:0 16px 48px rgb(17 24 39/.16);--sh-hint:0 4px 12px rgb(17 24 39/.08);--status-progress-ring:#0091ff}
+/* Page titles (D2, F02): Heading/Page 26/34, semibold, −1%, on every page */
+.head h1{font-size:26px;line-height:34px;font-weight:600;letter-spacing:-.01em}
+/* Sidebar header (F39, Sidebar 17:6567): the product name in Base/Semibold 14, next to the Blinto logo (brand decision) */
+.brand-sub{font-size:14px;line-height:20px;color:var(--text-primary)}
+/* Layout 20:8625: lists end 28 px above the bottom, Settings 12 px (F35) */
+.main{padding-bottom:calc(28px + var(--safe,0px))}
+.main:has(>.v-admin){padding-bottom:calc(12px + var(--safe,0px))}
+/* Drawer slides in 160 ms (Motion 20:8684, F33) */
+@media (max-width:1023px){.side{transition:transform .16s,visibility .16s}}
+/* No bottom tab bar on phones (D3, F30): Figma's phone pattern is the Mobile header plus the drawer. Nothing reserves room for it now. */
+.tabbar{display:none!important}
+@media (max-width:767px){:root{--bar:0px}}
+
+/* Account switcher (Account Switcher 12:705): the sidebar foot. Avatar 32, name 13/600, who 12 tertiary, Up Down icon.
+   It opens Menu/Account Switcher 13:4242, the prototype's "View as" and "Reset demo data". */
+.sidefoot{border-top:0;padding:8px 0 10px}
+.acctsw{min-height:44px;padding:6px 8px;gap:10px;cursor:pointer;color:var(--text-tertiary)}
+.acctsw:hover,.acctsw[aria-expanded=true]{background:rgb(17 24 39/.05)}
+.acctsw>span:not(.av):not(.sr){flex:1;min-width:0}
+.acctsw b,.acctsw>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctsw b{color:var(--text-primary)}
+.acctsw>span>span{color:var(--text-tertiary)}
+.acctsw>.ic{margin-left:auto;color:var(--text-tertiary)}
+/* Notifications in the drawer (Figma's drawer has Inbox with a count), below 1024 px only; 768 px and up keep the bell too */
+
+/* Menus (Menu/Account Switcher 13:4242, Menu/Profile 13:3959, Menu Item 13:1056): 12 px radius, 6 px padding, 2 px gap,
+   Elevation/Popover Strong. Rows 36 px (44 px on touch), 6 px radius, Base/Regular 14, 16 px icons. */
+.smenu{position:absolute;z-index:60;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-popover-strong);text-align:left}
+.smenu[hidden]{display:none}
+.smenu .mtitle{padding:6px 8px 4px;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-tertiary)} /* Overline/Menu is 11 px; 12 px minimum (D5) */
+.smenu .mdiv{height:1px;margin:2px 0;background:var(--bg-hover)}
+.mi{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 8px;border-radius:var(--r-sm);font-size:14px;line-height:20px;color:var(--text-primary);text-align:left}
+.mi>.ic{color:var(--text-secondary)}
+.mi>span:not(.av){flex:1;min-width:0}
+.mi .av{width:32px;height:32px}
+.mi small{display:block;font-size:12px;line-height:16px;color:var(--text-tertiary)}
+.mi:hover,.mi:focus{background:var(--bg-hover);outline:none}
+.mi:focus-visible{box-shadow:inset 0 0 0 2px var(--border-focus)}
+.mi-person{padding:6px 10px}
+.mi-person b{display:block;font-size:13px;line-height:18px;font-weight:600}
+.mi-person[aria-checked=true]{background:var(--bg-selected)}
+.mi-person>.ic{color:var(--text-link)}
+.mperson{display:flex;align-items:center;gap:12px;padding:8px 10px 10px}
+.mperson>span{min-width:0}
+.mperson b{display:block;font-size:14px;line-height:20px;font-weight:600}
+.mperson small{display:block;font-size:12px;line-height:16px;color:var(--text-tertiary)}
+.av.lg40{width:40px;height:40px;font-size:14px}
+.acctmenu{left:0;bottom:calc(100% + 4px);width:264px}
+.profmenu{right:0;top:calc(100% + 12px);width:248px;max-width:calc(100vw - 32px)}
+.top .actions{position:relative}
+@media (max-width:1023px){.acctmenu{width:100%}}
+@media (max-width:1023px),(pointer:coarse){.mi{min-height:44px}}
+/* Profile (Topbar 17:6575): the avatar with a chevron, a 38 px pill */
+.profbtn{display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 6px 0 3px;border-radius:var(--r-full);color:var(--text-tertiary)}
+.profbtn:hover,.profbtn[aria-expanded=true]{background:rgb(17 24 39/.06)}
+@media (max-width:1023px),(pointer:coarse){.profbtn{min-height:44px}}
+/* Collapsed rail: the account switcher is the avatar; its menu opens to the right of the rail */
+@media (min-width:1024px){
+  .siderail .acctsw>.ic{display:none}
+  .siderail .sidefoot .acct:focus-visible>span:not(.av){opacity:1}
+  .siderail .acctmenu{left:calc(100% + 20px);bottom:0}
+}
+
+/* Mobile header (Mobile/Header 19:7480), below 768 px: menu, then search, New SOP and the avatar; 44 px icon buttons with 20 px icons.
+   Search opens across the header. Wherever the menu button shows (below 1024 px), a dot on it says something in the Inbox is unread. */
+.ph-only,.search-x,.menu-btn .ph-dot{display:none}
+@media (max-width:1023px){.menu-btn .ph-dot{display:block}}
+@media (max-width:767px){
+  .top{gap:8px}
+  .top .actions{gap:8px}
+  .ph-only{display:inline-flex}
+  .top>.topsearch{display:none}
+  /* The search has its own close button, so the browser's clear button would be a second × */
+  #q::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+  .profbtn{width:44px;padding:0;justify-content:center}.profbtn>.ic{display:none}
+  .top.searchopen>.topsearch{display:flex;position:absolute;left:16px;right:16px;top:10px;width:auto;height:44px;z-index:2;background:var(--bg-page);padding-right:0}
+  .top.searchopen>:not(.topsearch){visibility:hidden}
+  .top.searchopen .search-x{display:inline-flex;flex:none;width:44px;height:44px;margin:-1px -1px -1px 0}
+}
+
+/* Inbox rows (F26, F27; js/inbox.js, layout in workflow.css): Inbox row 17:6454, an unread ring (status/progress ring),
+   a 32 px tile, the title (600 unread, 400 read) with the time on the right, the message underneath. */
+.nrow .nring{flex:none;width:14px;height:14px;margin-top:9px;border-radius:50%;border:2px solid var(--status-progress-ring)}
+.nrow.read .nring{visibility:hidden}
+.nrow .tile{width:32px;height:32px}
+.nrow .nmain{flex:1;min-width:0}
+.nrow .nline{display:flex;align-items:baseline;gap:12px}
+.nrow .nline a{flex:1;min-width:0}
+.nrow .nline small{flex:none;font-size:13px;line-height:20px;color:var(--text-tertiary)}
+.nrow b{font-size:14px;line-height:20px;font-weight:600}
+.nrow.read b{font-weight:400;color:var(--text-secondary)}
+.nrow p{font-size:13px;line-height:20px;color:var(--text-muted)}
+
+/* Empty state (Empty State 12:843, F25): title Lead/Semibold 15, one line of help 13/20 tertiary, 40/20 padding, optional icon.
+   On its own it's a card (12 px radius, border/subtle); inside a card, dialog or list it stays plain. */
+.empty b{display:block;line-height:21px}
+.empty p{font-size:13px;line-height:20px}
+.empty-ic{display:flex;justify-content:center;margin-bottom:8px;color:var(--text-tertiary)}
+.empty:not(:is(.card,.dgroup,.dlg,.libempty,.wf-denied) *){background:var(--bg-page);border:1px solid var(--border-subtle);border-radius:var(--r-xl)}
+
+/* Error (System/Error 19:7385): the error boundary. A 440 px card, 56 px brand tile, 20 px title, one line, "Reload app". */
+.syserr{max-width:440px;margin:48px auto;display:flex;flex-direction:column;align-items:center;gap:16px;padding:36px 32px;text-align:center;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-3xl);box-shadow:var(--sh-popover)}
+.syserr-tile{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:var(--r-3xl);background:var(--bg-brand-subtle);color:var(--text-brand)}
+.syserr h1{font-size:20px;line-height:28px;font-weight:600}
+.syserr p{font-size:14px;line-height:21px;color:var(--text-tertiary)}
+.syserr p small{font-size:12px}
+.syserr .btn{height:40px;padding:0 20px;font-size:14px}
+@media (max-width:767px){.syserr{margin:24px 0;padding:28px 20px}}
+/* Loading (System/Loading 19:7371): the logo breathes, 1.6 s, opacity .75 to 1, scale .94 to 1 */
+.sysload{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:var(--bg-page)}
+.sysload-logo svg{display:block;width:192px;height:auto;animation:breathe 1.6s ease-in-out infinite alternate}
+.sysload p{font-size:14px;line-height:20px;color:var(--text-tertiary)}
+@keyframes breathe{from{opacity:.75;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.sysload-logo svg{animation:none}}
+/* Keyboard shortcuts from the Profile menu (Keyboard Shortcuts 16:4517): groups with an overline heading */
+.keysdlg .kgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px}
+.keysdlg .kgroup:last-child{grid-column:1/-1}
+.keysdlg .kgroup h3{margin-bottom:6px;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-tertiary)}
+@media (max-width:767px){.keysdlg .kgrid{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Layers (Figma Layers 20:8714, F34). Lowest first; replaces the ad hoc values (08 C26). ----------
+   Drawer 34–35 · panels and dialogs 40–47 · popovers and menus 50–65 · toast and search 70–80 · confirm 90 ·
+   unsaved changes 150–160 · editor bars and tooltips on top. Sticky bars inside a page (tool bars, decision bar) stay below 20. */
+:root{--z-drawer-backdrop:34;--z-drawer:35;--z-dialog-backdrop:40;--z-dialog:41;--z-popover:50;--z-menu:55;--z-menu-nested:60;--z-toast:70;--z-search:75;--z-profile:80;--z-confirm:90;--z-unsaved:150;--z-editor-bar:170;--z-tooltip:180}
+.navopen .scrim{z-index:var(--z-drawer-backdrop)}
+.side{z-index:var(--z-drawer)}
+.back{z-index:var(--z-dialog-backdrop)}
+.qpop{z-index:var(--z-search)}
+#toast{z-index:var(--z-toast)}
+#toast .toast-act{margin-left:12px;font-weight:500} /* Undo and other toast actions */
+.skip{z-index:var(--z-tooltip)}
+/* Icon sizes 20:8481: ic() now defaults to 16; navigation keeps 18 (F13) */
+.nav a .ic{width:18px;height:18px}
+
+/* SOP rows: the type comes first, in a fixed-width slot so titles line up (user, 2 Dec 2026). */
+.drow .dtype{flex:none;width:64px;display:flex;justify-content:flex-start}
+
+/* List items: the title link keeps its colour and gets no underline on hover (user, 3 Dec 2026). */
+:is(.dtitle,.ts-title):hover{color:var(--text-primary);text-decoration:none}
+
+/* ---------- Log in and No access (#/login, #/no-access, js/auth.js): as Tasky's live app/login and app/no-access ----------
+   A centred 400 px column in the middle of the page, without the app shell: logo, 26 px heading, one 15 px line, one 48 px button. */
+.authpage{display:grid;grid-template-columns:minmax(0,400px);justify-content:center;align-content:center;min-height:100dvh;padding:32px 16px;background:var(--bg-page)}
+.authpage:focus{outline:none}
+.authcol{display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center}
+.auth-logo{display:flex;align-items:center;gap:12px}
+.auth-logo svg{display:block;width:auto;height:32px}
+.auth-logo .brand-sub{padding-left:12px;font-size:16px;line-height:28px}
+.auth-head{display:flex;flex-direction:column;gap:8px}
+.authcol h1{font-size:26px;font-weight:600;line-height:34px;letter-spacing:-.02em;color:var(--text-primary);text-wrap:balance}
+.authcol h1:focus{outline:none;box-shadow:none}
+.authcol p{text-wrap:balance}
+.auth-head p{font-size:15px;line-height:22px;color:var(--text-muted)}
+.authcol .authbtn{width:100%;height:48px;gap:12px;font-size:15px;font-weight:500;color:var(--text-primary);border-color:var(--border-strong);border-radius:var(--r-lg)}
+.authcol .autherr{font-size:13px;line-height:20px;color:var(--text-danger)}
+.authcol .autherr:empty{display:none}
+.authcol .authnote{font-size:12px;line-height:18px;color:var(--text-tertiary)}
+/* The list of accounts that stands in for Google's own screen */
+.acctdlg .body{padding:8px}
+.acctrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 16px;border-radius:var(--r-md);text-align:left}
+.acctrow>span:not(.av){flex:1;min-width:0}
+.acctrow :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctrow b{font-size:14px;line-height:20px;font-weight:500;color:var(--text-primary)}
+.acctrow small{font-size:12px;line-height:16px;color:var(--text-tertiary)}
+.acctrow em{flex:none;font-size:12px;font-style:normal;color:var(--text-tertiary)}
+.acctrow:hover{background:var(--bg-hover)}
+.acctrow:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--border-focus)}

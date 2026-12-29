@@ -1,67 +1,56 @@
 # Blinto SOP Library
 
-**The operating system for how we work at Blinto.**
+The app at https://sop.blinto.co: read, write and approve Blinto's policies and SOPs.
 
-This private repository is the canonical source of truth for Blinto's operational knowledge. It contains SOPs, checklists, templates, policies, guides, and references as interconnected Markdown documents.
+- **Next.js** (App Router) on Vercel, project `blinto-sop-libary`. A push to `main` deploys it.
+- **Neon Postgres** holds everything: people, SOPs, versions, approvals, notifications and settings.
+- **Google sign-in** only. People get in by the owner's invite.
+- The design is the prototype in `teamblinto/blinto-sop-library-prototype`. Its styles are in `styles/`, unchanged, and `styles/app.css` holds the few additions.
 
-## Core Principles
+## Run it
 
-1. **One process, one canonical document.** Never create a second document for the same process.
-2. **Search before creating.** Update an existing document when the knowledge belongs there.
-3. **Link, don't duplicate.** Reuse existing procedures, checklists, templates, policies, guides, and references by linking to them.
-4. **Markdown is the source.** The internal website and backups are downstream representations of this repository.
-5. **Changes are reviewed.** Published operational knowledge should reach `main` through the agreed review and approval workflow.
-6. **Keep it maintainable.** Prefer clear, concise, executable documentation over long narrative documentation.
-7. **AI assists; humans own operational truth.** AI may structure, search, link, and draft, but must not invent material company rules.
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill it in. Use a database that isn't the live one.
+3. `npm run db:migrate`, then `npm run db:seed` for the departments and the first account.
+4. `npm run dev`, then open http://localhost:3000
 
-## Document Types
+Google only returns to addresses on its list. To sign in on your computer, add `http://localhost:3000/api/auth/callback/google` to the OAuth client.
 
-| Type | Purpose |
-| --- | --- |
-| `sop` | A repeatable process: how work is performed |
-| `checklist` | A set of items that must be completed or verified |
-| `template` | Reusable content or structure used to perform work |
-| `policy` | Rules, requirements, boundaries, and decision constraints |
-| `guide` | Helpful instructions or knowledge that are not a strict process |
-| `reference` | Standards, definitions, conventions, and quick-look-up information |
+`npm run check` runs the type check, the tests and a build. The tests use a database in memory, never a real one.
 
-## Repository Layout
+## Settings on Vercel
 
-```text
-docs/<department>/        Every library document, filed under its owning department
-docs/_document-templates/ Starter skeletons for each document type
-AI-INSTRUCTIONS.md        Protocol for AI systems working in this repository
-app/ components/ lib/     Internal website, generated from docs/
-scripts/                  Library validation (npm run validate:library)
-```
+| Name | What it is |
+|---|---|
+| `DATABASE_URL` | Neon connection string (pooled) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From Google Cloud console, Credentials |
+| `APP_URL` | Optional. The site's address, if it isn't https://sop.blinto.co |
 
-Department folders: `people-and-culture`, `operations-and-finance`, `growth`, `development`, `design`, `project-management`, `product`, `ceos-office`. A folder appears once it holds its first document.
+Functions run in Singapore (`vercel.json`), next to the database.
 
-Document type is metadata, not a folder. Within a department, documents stay flat and are found through search, metadata, and links. See [Library Standard → Repository Structure](./docs/operations-and-finance/library-standard.md#repository-structure) for the full rules.
+## Changing the database
 
-## Start Here
+Add the next numbered file to `drizzle/`, update `server/db/schema.ts` to match, and run `npm run db:migrate` with the live `DATABASE_URL` **before** pushing code that needs it. Deploying doesn't change the database.
 
-- [Library Standard](./docs/operations-and-finance/library-standard.md) — document model, metadata, naming, linking, and duplication rules
-- [Contribution & Approval](./docs/operations-and-finance/contribution-and-approval.md) — how to request, create, improve, review, and publish documents
-- [AI Authoring Instructions](./AI-INSTRUCTIONS.md) — vendor-neutral protocol for AI systems creating, improving, migrating, or reviewing library content
-- [AI-Assisted SOP Authoring Workflow](./docs/operations-and-finance/ai-authoring-workflow.md) — team-facing guide for creating or improving documentation through an AI assistant
-- [Migration Register](./docs/operations-and-finance/migration-register.md) — control list for reviewing and consolidating existing Blinto SOPs and operational documents
-- [Document Templates](./docs/_document-templates/) — starter Markdown skeletons for SOPs, checklists, templates, policies, guides, and references
+## Where things are
 
-## AI-Assisted Contributions
+| Folder | What's in it |
+|---|---|
+| `app/` | Pages, API routes, and `actions.ts`: everything the browser can ask the server to do |
+| `components/` | Screens and shared pieces. The text editor is in `components/editor/` |
+| `lib/` | Rules used in the browser and on the server: roles and approval routing (`org.ts`), checks before sending (`checks.ts`), content cleaning and comparing (`html/`), importing (`import/`) |
+| `server/` | `workflow.ts` (an SOP's life), `people.ts` (invites, roles, departments), `auth.ts`, `google.ts`, `search.ts`, `queries.ts` |
+| `drizzle/` | Database changes, in order |
+| `tests/` | Server and content tests |
 
-A team member does not need to know Markdown or the library taxonomy. They may describe a process naturally to an AI system that has access to this repository and follows `AI-INSTRUCTIONS.md`.
+## Rules worth knowing
 
-The AI should search first, reuse canonical knowledge, ask only for missing operational truth, draft to the library standard, and submit the proposed change for human review.
+- An employee's SOP goes to their own line manager. A line manager's, an Admin's or the owner's goes to the CEO, and so does everyone's in a department without a line manager. The CEO publishes directly. Nobody approves their own SOP.
+- After 2 working days the approver gets a reminder. After 3, the CEO can decide for a line manager. Working days are Monday to Friday without the public holidays in `lib/dates.ts`.
+- One update per SOP can be open at a time. An update adds 0.1 to the version, and every published version stays readable.
+- Everything that becomes SOP text goes through `cleanHTML` and then a second sanitizer on the server (`server/content.ts`). SOPs are text only.
+- Approvals, role changes and settings changes are recorded in the `audit_log` table. There's no screen for it.
 
-## Source of Truth
+## `docs/` and `AI-INSTRUCTIONS.md`
 
-GitHub `main` is authoritative. The future internal website is generated from this repository. Google Drive copies are backups only and must not become an editable second source of truth.
-
-## Working on the Website
-
-```bash
-npm install
-npm run dev       # local preview
-npm run check     # validate library, typecheck and build (same as CI)
-```
+These are the old library's Markdown files and their rules, kept as an archive. The app doesn't read them. To bring one in, open **New SOP**, upload its `.md` file and publish: the title, type, department and tags come with it, and it gets the same address as before.

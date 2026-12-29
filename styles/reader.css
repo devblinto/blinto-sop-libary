@@ -1,0 +1,394 @@
+/* Reading screens: Library, SOP page, Version history, What changed. Loads after sop.css.
+   Everything is scoped to its view. Tasky tokens only; reading text uses the --doc-* styles from sop.css. */
+
+/* ---------- Shared ---------- */
+:is(.v-sop,.v-history,.v-changes) :is(.toclist,.chgsecs){list-style:none;margin:0;padding:0}
+:is(.v-sop,.v-history,.v-changes) .rdcrumb .up .ic{display:none}
+:is(.v-sop,.v-history,.v-changes) .rdcrumb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+:is(.v-sop,.v-history,.v-changes) .rdcrumb{min-width:0}
+:is(.v-sop,.v-history,.v-changes) h1:focus,.v-library h1:focus,.v-library #libcount:focus{outline:none}
+:is(.v-sop,.v-changes) .prose [tabindex="-1"]:focus{outline:none}
+@keyframes rdflash{from{background-color:var(--bg-warning-subtle)}}
+:is(.v-sop,.v-changes) .rdflash{animation:rdflash 1.2s ease-out}
+@media (prefers-reduced-motion:reduce){:is(.v-sop,.v-changes) .rdflash{animation:none}}
+
+/* Wide tables: own scroll box, edge shadows and a hint (audit K2) */
+:is(.v-sop,.v-changes) .prose .tblhint{display:flex;align-items:center;gap:4px;margin:0 0 6px;font-size:12px;line-height:18px;color:var(--text-tertiary)}
+:is(.v-sop,.v-changes) .prose table.scrolls{background:
+  linear-gradient(to right,#fff 30%,rgb(255 255 255/0)) left center/40px 100% no-repeat local,
+  linear-gradient(to left,#fff 30%,rgb(255 255 255/0)) right center/40px 100% no-repeat local,
+  linear-gradient(to right,rgb(17 24 39/.14),rgb(17 24 39/0)) left center/14px 100% no-repeat scroll,
+  linear-gradient(to left,rgb(17 24 39/.14),rgb(17 24 39/0)) right center/14px 100% no-repeat scroll}
+:is(.v-sop,.v-changes) .prose table[tabindex]:focus-visible{box-shadow:var(--focus-ring)}
+
+/* Not found */
+:is(.v-sop,.v-history,.v-changes) .nfsug{width:100%;margin-top:8px;text-align:left}
+:is(.v-sop,.v-history,.v-changes) .nfsug h2{font-size:14px;font-weight:600;line-height:20px;margin-bottom:8px;color:var(--text-primary)}
+:is(.v-sop,.v-history,.v-changes) .nfsug ul{border:1px solid var(--border-subtle);border-radius:var(--r-xl);background:var(--bg-page)}
+:is(.v-sop,.v-history,.v-changes) .nfsug li{padding:10px 16px;border-top:1px solid var(--border-hairline)}
+:is(.v-sop,.v-history,.v-changes) .nfsug li:first-child{border-top:0}
+:is(.v-sop,.v-history,.v-changes) .nfsug a{font-size:14px;font-weight:500;color:var(--text-primary)}
+:is(.v-sop,.v-history,.v-changes) .nfsug a:hover{color:var(--text-link);text-decoration:underline;text-underline-offset:2px}
+:is(.v-sop,.v-history,.v-changes) .nfsug small{display:block;color:var(--text-tertiary)}
+
+/* ---------- Library ---------- */
+.v-library .libhead{margin-bottom:12px}
+.v-library .libhead p{margin-top:4px;font-size:14px;line-height:20px;color:var(--text-tertiary)}
+.v-library>.libmsg{margin-bottom:12px}
+.v-library .libfilters{position:sticky;top:64px;z-index:6;display:flex;flex-direction:column;gap:10px;padding:12px 0;background:var(--bg-page);border-bottom:1px solid var(--border-subtle)}
+/* One toolbar row (Figma Task toolbar 17:6579, F18): filters as Toolbar buttons on the left; order and view on the right */
+:is(.v-library,.v-mine) .libbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+:is(.v-library,.v-mine) .ftoggle{display:none}
+:is(.v-library,.v-mine) .fpanel{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+:is(.v-library,.v-mine) .fpanel .field{gap:4px}
+:is(.v-library,.v-mine) .fpanel .fl{font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary)}
+.v-library .libctl{margin-left:auto;display:flex;align-items:center;gap:8px}
+.v-library .libctl [hidden]{display:none}
+/* Toolbar button (Figma 12:621): 32 px, 8 px radius, border/default, 13/400 text/secondary, 13 px chevron.
+   Hover bg/muted, open bg/hover; a filter that's on is bg/brand-subtle with border/brand-subtle and 13/500 text/brand. */
+:is(.v-library,.v-mine) .libbar .selw{width:auto;min-width:0}
+:is(.v-library,.v-mine) .libbar .selbtn{width:auto;max-width:260px;height:32px;padding:0 10px;gap:6px;border:1px solid var(--border-default);border-radius:var(--r-md);background:var(--bg-page);font-size:13px;font-weight:400;color:var(--text-tertiary)}
+:is(.v-library,.v-mine) .libbar .selbtn span,:is(.v-library,.v-mine) .libbar .selbtn .ph{color:var(--text-secondary)}
+:is(.v-library,.v-mine) .libbar .selbtn .ic{width:13px;height:13px;color:var(--text-tertiary)}
+:is(.v-library,.v-mine) .libbar .selbtn:hover{background:var(--bg-muted);border-color:var(--border-default)}
+:is(.v-library,.v-mine) .libbar .selbtn[aria-expanded=true]{background:var(--bg-hover);border-color:var(--border-default);box-shadow:none}
+:is(.v-library,.v-mine) .libbar .selbtn:focus-visible{border-color:var(--border-focus);box-shadow:var(--focus-field)}
+:is(.v-library,.v-mine) .fpanel .selbtn:has(>span:not(.ph)){background:var(--bg-brand-subtle);border-color:var(--border-brand-subtle)}
+:is(.v-library,.v-mine) .fpanel .selbtn:has(>span:not(.ph)) span,:is(.v-library,.v-mine) .fpanel .selbtn:has(>span:not(.ph)) .ic{color:var(--text-brand)}
+:is(.v-library,.v-mine) .fpanel .selbtn:has(>span:not(.ph)) span{font-weight:500}
+:is(.v-library,.v-mine) .libbar .selpop{min-width:max(100%,220px)}
+/* View: Figma Segmented/View 12:592, 28 px icon segments in a 32 px track */
+:is(.v-library,.v-home) .segview button{width:28px;padding:0;justify-content:center}
+:is(.v-library,.v-home) .segview .ic{width:16px;height:16px}
+@media (min-width:768px){:is(.v-library,.v-mine) .fpanel .fl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+.v-library .fsup{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:28px;font-size:13px;color:var(--text-secondary);cursor:pointer}
+.v-library .fsup input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--bg-brand);cursor:pointer}
+.v-library .fchips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.v-library .fchips:empty{display:none}
+/* Active filters are Figma Filter chips in the On state with a close icon (.fchip.on in sop.css; Filter with clear 22:15181) (F08) */
+:is(.v-library,.v-mine) .fclear{font-size:12px;padding:6px 4px;border-radius:var(--r-sm)}
+.v-library .reshead{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:16px 0 12px}
+/* Line heights on Figma's scale: 18 for 12 px, 20 or 21 for 13 to 15 px, 22 for 15 to 16 px headings (F03) */
+.v-library .reshead h2{font-size:16px;font-weight:600;line-height:22px;color:var(--text-primary)}
+.v-library .libcorr{display:flex;align-items:flex-start;gap:8px;margin:-4px 0 12px;font-size:14px;line-height:20px;color:var(--text-secondary)}
+.v-library .libcorr .ic{margin-top:2px;color:var(--text-brand)}
+.v-library .libcorr .link{font-size:14px}
+.v-library .dtitle mark,.v-library .dsum mark{background:var(--bg-warning-subtle);color:var(--text-primary);font-weight:600;border-radius:2px;padding:0 1px}
+.v-library .dsum{color:var(--text-muted)}
+.v-library .dwhere{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12px;line-height:18px;color:var(--text-tertiary)}
+.v-library .dwhere .wtag{font-weight:500;color:var(--text-secondary)}
+.v-library .dwhere .link{font-size:12px}
+/* Section links sit above the row's whole-row link, so they open their section (D01) */
+.v-library .drow .dwhere .link{position:relative;z-index:1}
+.v-library .dgroup>header h3 .yours{font-size:12px;font-weight:500;color:var(--text-tertiary)}
+.v-library .libfoot{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-tertiary)}
+.v-library .libfoot .ic{color:var(--text-tertiary)}
+.v-library .libempty .empty{padding:40px 20px 16px}
+.v-library .libempty .empty .btn{text-decoration:none}
+.v-library .libpop{padding:0 20px 32px;text-align:center;color:var(--text-tertiary)}
+/* List view (design request, 2 Dec 2026): the shared docRow rows, denser than tiles. Summary on one line. */
+:is(.v-library,.v-home) .liblist .drow{padding:12px 20px}
+:is(.v-library,.v-home) .liblist .dsum{-webkit-line-clamp:1;line-clamp:1}
+:is(.v-library,.v-home) .liblist .dmeta{margin-top:4px}
+/* Wide screens: title and summary on the left, owner and date in a column on the right, type chip last */
+@media (min-width:1280px){
+  :is(.v-library,.v-home) .liblist .dmain{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-items:baseline}
+  :is(.v-library,.v-home) .liblist .dtitle{grid-column:1}
+  :is(.v-library,.v-home) .liblist .dsum{grid-column:1}
+  :is(.v-library,.v-home) .liblist .dmeta{grid-column:2;grid-row:1/span 2;align-self:center;justify-content:flex-end;margin-top:0;white-space:nowrap}
+  :is(.v-library,.v-home) .liblist .drow .r{align-self:center;padding-top:0}
+}
+
+/* ---------- SOP page ---------- */
+.v-sop .sopgrid{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:48px;align-items:start}
+.v-sop .sopgrid.notoc{grid-template-columns:minmax(0,1fr)}
+.v-sop .sopmain{min-width:0}
+.v-sop .sopbanners{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;max-width:var(--measure)}
+.v-sop .sophead h1{max-width:28em;font-size:var(--doc-h1);line-height:var(--doc-h1-lh);font-weight:600;letter-spacing:-.01em;color:var(--doc-heading);text-wrap:balance}
+.v-sop .sopsum{margin-top:8px;max-width:var(--measure);font-size:15px;line-height:22px;color:var(--text-secondary)}
+/* Dividers sit before every item; the one that starts a line falls into the clipped margin */
+.v-sop .metawrap{overflow:hidden;margin-top:12px}
+.v-sop .metaline{display:flex;flex-wrap:wrap;align-items:center;row-gap:6px;margin-left:-21px;font-size:13px;line-height:20px;color:var(--text-tertiary)}
+.v-sop .metaline li{display:inline-flex;align-items:center;white-space:nowrap}
+.v-sop .metaline li::before{content:"";flex:none;width:1px;height:14px;margin:0 10px;background:var(--border-strong)}
+.v-sop .metaline b{font-weight:500;color:var(--text-secondary)}
+.v-sop .sopacts{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.v-sop .moreacts{display:contents}
+.v-sop .moretog,.v-sop .moreacts .monly{display:none}
+.v-sop .sopacts .propose{margin-left:auto}
+.v-sop .opennote{margin-top:16px;max-width:var(--measure)}
+/* Version near the title links to the history; an older version says so above its title (chip and plain text, no box) */
+.v-sop .metav{color:inherit;text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px;border-radius:var(--r-xs)}
+.v-sop .metav:hover{color:var(--text-link);text-decoration-color:currentColor}
+.v-sop .oldline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:12px;font-size:14px;line-height:20px;color:var(--text-secondary)}
+.v-sop .oldline .chip{flex:none}
+.v-sop .oldline .link{font-size:14px}
+.v-sop .railold{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 18px 12px;font-size:13px;line-height:18px}
+.v-sop .railold .link{font-size:13px}
+
+/* On this page: sticky rail at 1280 px and wider, a sticky bar below that (UX 3a step 6, G6) */
+.v-sop .soprail{position:sticky;top:88px;max-height:calc(100dvh - 112px);overflow:auto;padding:4px 4px 16px}
+.v-sop .railh{margin:0 0 10px 12px;font-size:12px;font-weight:600;line-height:16px;color:var(--text-secondary)}
+.v-sop .toclist{display:flex;flex-direction:column}
+.v-sop .toclist a{display:block;padding:6px 12px;border-left:2px solid transparent;border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:13px;line-height:18px;color:var(--text-tertiary)}
+.v-sop .toclist .l3 a{padding-left:24px}
+.v-sop .toclist a:hover{color:var(--text-primary);background:var(--bg-muted)}
+.v-sop .toclist a[aria-current]{color:var(--text-primary);font-weight:600;border-left-color:var(--border-focus)}
+.v-sop .tl-rail{border-left:1px solid var(--border-subtle)}
+.v-sop .tl-rail a{margin-left:-1px}
+.v-sop .railprog{display:flex;flex-direction:column;gap:6px;margin:20px 0 0 12px;font-size:13px;color:var(--text-secondary)}
+.v-sop .railprog b{font-weight:600}
+.v-sop .tocbar{position:sticky;top:64px;z-index:6;margin-top:16px;padding:8px 0;background:var(--bg-page)}
+.v-sop .tocbtn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border-default);border-radius:var(--r-md);background:var(--bg-page);font-size:14px;text-align:left}
+.v-sop .tocbtn:hover{background:var(--bg-muted)}
+.v-sop .toclab{flex:none;font-weight:500;color:var(--text-tertiary)}
+.v-sop .toccur{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--text-primary)}
+.v-sop .tocbtn .ic{color:var(--text-tertiary);transition:transform .15s}
+.v-sop .tocbtn[aria-expanded=true] .ic{transform:rotate(180deg)}
+.v-sop .tocpanel{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:min(60vh,480px);overflow:auto;padding:6px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-popover)}
+.v-sop .tl-bar a{display:flex;align-items:center;min-height:40px;font-size:14px;line-height:20px}
+.v-sop .tl-bar .l3 a{padding-left:28px}
+@media (min-width:1280px){.v-sop .tocbar{display:none}}
+@media (max-width:1279px){
+  .v-sop .sopgrid{grid-template-columns:minmax(0,1fr)}
+  .v-sop .soprail{display:none}
+  .v-sop .prose :is(h2,h3,h4,h5,h6){scroll-margin-top:136px}
+}
+
+/* Checklist progress and ticks (audit K1, QA 6.4.4) */
+.v-sop .ckprog{display:flex;flex-direction:column;gap:10px;max-width:var(--measure);margin-top:20px;padding:14px 16px;border:1px solid var(--border-default);border-radius:var(--r-xl);background:var(--bg-page)}
+.v-sop .ckrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.v-sop .ckrow b{font-size:14px;font-weight:600;line-height:20px;color:var(--text-primary)}
+.v-sop .cknote{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--text-tertiary)}
+.v-sop .bar{background:var(--bg-track)}
+.v-sop .bar i{transition:width .2s}
+.v-sop .prose ul.contains-task-list{padding-left:0;list-style:none}
+.v-sop .prose li.task-list-item{display:block;margin:2px 0}
+.v-sop .prose .tick{display:flex;align-items:flex-start;gap:10px;margin:0 -8px;padding:5px 8px;border-radius:var(--r-md);color:var(--doc-text);cursor:pointer}
+.v-sop .prose .tick:hover{background:var(--bg-subtle)}
+.v-sop .prose .tick input{flex:none;width:16px;height:16px;margin:calc((var(--doc-body-lh) - 16px) / 2) 0 0;accent-color:var(--bg-brand);cursor:pointer}
+
+/* Body and heading links */
+.v-sop .sopbody{margin-top:24px}
+.v-sop .prose :is(h2,h3,h4,h5,h6){position:relative}
+.v-sop .prose .hlink{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:-4px 0 -4px 6px;vertical-align:middle;border-radius:var(--r-sm);font-size:16px;font-weight:600;line-height:1;color:var(--text-tertiary);opacity:0;transition:opacity .15s}
+.v-sop .prose :is(h2,h3,h4,h5,h6):hover .hlink,.v-sop .prose .hlink:focus-visible{opacity:1}
+.v-sop .prose .hlink:hover{background:var(--bg-hover);color:var(--text-link)}
+/* Touch screens have no hover, so the "#" would show on every heading. Copy link is under More there (U13). */
+@media (hover:none){.v-sop .prose .hlink{display:none}}
+
+/* After the body */
+.v-sop .sopfoot{display:flex;flex-direction:column;gap:24px;max-width:calc(var(--measure) + 120px);margin-top:40px;padding-top:24px;border-top:1px solid var(--border-subtle)}
+.v-sop .sopver-h h2,.v-sop .sopreport h2{font-size:16px;font-weight:600;line-height:22px;color:var(--text-primary)}
+/* Version history under the text: the latest versions on a thin timeline. A whole row opens its version. */
+.v-sop .sopver-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:6px}
+.v-sop .sopver-h .link{font-size:13px}
+.v-sop .verlist{display:flex;flex-direction:column;margin:0 -12px;padding:0;list-style:none}
+.v-sop .ver{position:relative;padding:10px 12px 10px 36px;border-radius:var(--r-lg);transition:background-color .15s}
+.v-sop .ver::before{content:"";position:absolute;left:18px;top:0;bottom:0;width:2px;background:var(--border-subtle)}
+.v-sop .ver:first-child::before{top:20px}
+.v-sop .ver:last-child::before{bottom:calc(100% - 20px)}
+.v-sop .ver:only-child::before{display:none}
+.v-sop .ver.gap::before{background:repeating-linear-gradient(to bottom,var(--border-strong) 0 3px,transparent 3px 7px)}
+.v-sop .ver::after{content:"";position:absolute;left:14px;top:15px;width:10px;height:10px;box-sizing:border-box;border:2px solid var(--border-strong);border-radius:50%;background:var(--bg-page)}
+.v-sop .ver.here::after{border-color:var(--bg-brand);background:var(--bg-brand)}
+.v-sop .ver:hover{background:var(--bg-subtle)}
+.v-sop .ver:has(.ver-v:focus-visible){box-shadow:var(--focus-ring)}
+.v-sop .ver-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.v-sop .ver-v{font-size:14px;font-weight:600;line-height:20px;color:var(--text-primary)}
+.v-sop .ver-v::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.v-sop .ver-v:hover{color:var(--text-primary);text-decoration:none}
+.v-sop .ver-v:focus-visible{box-shadow:none}
+.v-sop .ver-meta{margin-top:2px;font-size:12px;line-height:18px;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+.v-sop .ver-sum{max-width:var(--measure);margin-top:4px;font-size:14px;line-height:21px;color:var(--text-secondary);text-wrap:pretty}
+.v-sop .ver-chg{position:relative;z-index:1;display:inline-block;margin-top:4px;font-size:13px}
+.v-sop .sopfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px}
+.v-sop .sopfacts dt{font-size:12px;line-height:18px;color:var(--text-tertiary)}
+.v-sop .sopfacts dd{margin:4px 0 0;font-size:14px;line-height:20px;color:var(--text-secondary)}
+.v-sop .sopfacts div:has(.tags){grid-column:1/-1}
+/* Tags search the library, so each is a Figma Filter chip in the Off state (.fchip in sop.css), not a static Tag (F09) */
+.v-sop .tags{display:flex;flex-wrap:wrap;gap:6px}
+.v-sop .soprel>header .right .link{font-size:13px}
+.v-sop .sopreport{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px 20px;border:1px solid var(--border-subtle);border-radius:var(--r-xl);background:var(--bg-subtle)}
+.v-sop .sopreport>div{flex:1;min-width:220px}
+.v-sop .sopreport p{font-size:13px;color:var(--text-tertiary)}
+
+@media (max-width:767px){
+  :is(.v-sop,.v-history,.v-changes) .rdcrumb>:not(.up){display:none}
+  :is(.v-sop,.v-history,.v-changes) .rdcrumb .up{gap:2px;margin-left:-4px}
+  :is(.v-sop,.v-history,.v-changes) .rdcrumb .up .ic{display:block}
+  .v-sop .sopsum{font-size:14px;line-height:21px}
+  .v-sop .metawrap{margin-top:10px}
+  .v-sop .moretog{display:inline-flex;width:44px;height:44px;flex:none}
+  .v-sop .moretog[aria-expanded=true]{background:var(--bg-hover)}
+  .v-sop .sopacts .propose{order:-1;flex:1;margin-left:0}
+  /* More is the row's last button, so its menu (right:0) opens under it. With nothing else in the row (no update to propose),
+     it moves up beside the title instead of sitting alone on its own row. */
+  .v-sop .sophead{position:relative}
+  .v-sop .sopacts:not(.old):not(:has(.propose)){position:absolute;top:-6px;right:0;margin:0}
+  .v-sop .sophead:has(>.sopacts:not(.old):not(:has(.propose)))>h1{padding-right:52px}
+  /* Older version: "Go to the current version" on its own row, then Compare and More */
+  .v-sop .sopacts.old .gocur{flex:1 1 100%}
+  .v-sop .sopacts.old .cmpcur{flex:1}
+  .v-sop .moreacts{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:8;min-width:232px;flex-direction:column;gap:2px;padding:6px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-popover)}
+  .v-sop .moreacts.open{display:flex}
+  /* The More icon button (Figma Icon button 9:502, Action/More) opens a Tasky menu: Menu item 13:8455 rows, 0 8px, 10px gap,
+     6px radius, 13/400 text/secondary, 16px icon/strong, bg/hover; 44px for touch (C06, F16) */
+  .v-sop .moreacts .btn{justify-content:flex-start;gap:10px;width:100%;height:44px;padding:0 8px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--text-secondary)}
+  .v-sop .moreacts .btn .ic{color:var(--text-primary)}
+  .v-sop .moreacts .btn:hover{background:var(--bg-hover);color:var(--text-secondary)}
+  .v-sop .moreacts .monly{display:inline-flex}
+  .v-sop .tl-bar a{min-height:44px}
+  .v-sop .prose .tick{min-height:44px;padding:9px 8px}
+  .v-sop .prose .hlink{width:44px;height:44px;margin:-12px -10px -12px -2px}
+  .v-sop .sopreport{padding:16px}
+  .v-sop .sopreport .btn{width:100%}
+  .v-sop .ckrow .btn{min-width:88px}
+}
+
+/* ---------- Version history ---------- */
+/* A timeline, newest first, grouped by year: date, then a dot on the line, then the version. No cards or boxes. */
+.v-history .vhead p{margin-top:4px;font-size:14px;line-height:20px;color:var(--text-tertiary)}
+.v-history .vtime{display:flex;flex-direction:column;gap:28px;max-width:960px}
+.v-history .vyh{display:flex;align-items:baseline;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--border-subtle);font-size:16px;font-weight:600;line-height:22px;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.v-history .vyh span{font-size:13px;font-weight:400;color:var(--text-tertiary)}
+.v-history .vtl{margin:0;padding:0;list-style:none}
+.v-history .vrow{position:relative;display:grid;grid-template-columns:64px minmax(0,1fr) 288px;column-gap:36px;align-items:start;padding:14px 0}
+.v-history .vrow::before{content:"";position:absolute;left:81px;top:0;bottom:0;width:2px;background:var(--border-subtle)}
+.v-history .vrow:first-child::before{top:22px}
+.v-history .vrow:last-child::before{bottom:calc(100% - 22px)}
+.v-history .vrow::after{content:"";position:absolute;left:77px;top:17px;width:10px;height:10px;box-sizing:border-box;border:2px solid var(--border-strong);border-radius:50%;background:var(--bg-page)}
+.v-history .vrow.cur::after{border-color:var(--bg-brand);background:var(--bg-brand)}
+.v-history .vdate{padding-top:1px;font-size:13px;line-height:20px;color:var(--text-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.v-history .vmain{min-width:0}
+.v-history .vtitle{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:15px;font-weight:600;line-height:22px}
+.v-history .vtitle a{color:var(--text-primary)}
+.v-history .vtitle a:hover{color:var(--text-primary);text-decoration:none}
+.v-history .vsum{max-width:var(--measure);margin-top:2px;font-size:14px;line-height:21px;color:var(--text-secondary);text-wrap:pretty}
+.v-history .vby{display:flex;flex-wrap:wrap;gap:0 6px;margin-top:4px;font-size:13px;line-height:20px;color:var(--text-tertiary)}
+.v-history .vby span+span::before{content:"·";margin-right:6px}
+.v-history .vacts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+@media (max-width:1023px){
+  .v-history .vrow{grid-template-columns:64px minmax(0,1fr)}
+  .v-history .vacts{grid-column:2;justify-content:flex-start;margin-top:10px}
+}
+@media (max-width:767px){
+  .v-history .vtime{gap:24px}
+  .v-history .vrow{grid-template-columns:minmax(0,1fr);padding:12px 0 12px 28px}
+  .v-history .vrow::before{left:7px}
+  .v-history .vrow:first-child::before{top:20px}
+  .v-history .vrow:last-child::before{bottom:calc(100% - 20px)}
+  .v-history .vrow::after{left:3px;top:16px}
+  .v-history .vdate{padding:0;font-size:12px;line-height:18px}
+  .v-history .vby{flex-direction:column}
+  .v-history .vby span+span::before{content:none}
+  .v-history .vacts{grid-column:1}
+  .v-history .vacts .btn{flex:1}
+}
+
+/* ---------- What changed ---------- */
+.v-changes .cmpform{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:20px}
+.v-changes .cmpform .field{width:290px}
+.v-changes>.msg{max-width:640px}
+.v-changes .chggrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.v-changes .chgside{grid-column:2;grid-row:1;position:sticky;top:88px;max-height:calc(100dvh - 112px);overflow:auto;padding:4px}
+.v-changes .chgmain{grid-column:1;grid-row:1;min-width:0}
+.v-changes .chgsum .body{display:flex;flex-direction:column;gap:10px;padding:16px}
+.v-changes .chgintro,.v-changes .chgwho{font-size:13px;line-height:20px;color:var(--text-tertiary)}
+.v-changes .chgcount b{font-size:15px;font-weight:600;line-height:22px;color:var(--text-primary)}
+.v-changes .chgnote{font-size:14px;line-height:21px;color:var(--text-secondary)}
+.v-changes .chgnote span{display:block;margin-bottom:2px;font-size:12px;font-weight:600;color:var(--text-tertiary)}
+.v-changes .chgh{margin-top:6px;font-size:13px;font-weight:600;line-height:20px;color:var(--text-primary)}
+.v-changes .chgmeta{list-style:disc;padding-left:18px;font-size:13px;line-height:20px;color:var(--text-secondary)}
+.v-changes .chgsecs{display:flex;flex-direction:column}
+.v-changes .chgsecs li{padding:6px 0;border-top:1px solid var(--border-hairline)}
+.v-changes .chgsecs li:first-child{border-top:0}
+.v-changes .chgsecs a{display:block;font-size:13px;font-weight:500;line-height:18px;color:var(--text-link)}
+.v-changes .chgsecs small{display:block;color:var(--text-tertiary)}
+.v-changes .muted{font-size:13px;color:var(--text-tertiary)}
+.v-changes .chglegend{display:flex;flex-direction:column;gap:10px}
+.v-changes .chglegend li{display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:16px;color:var(--text-tertiary)}
+.v-changes .lg{align-self:flex-start;padding:2px 8px;white-space:nowrap;border-radius:var(--r-xs);font-size:13px;font-weight:500;line-height:20px}
+.v-changes .chgnav{position:sticky;top:64px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px;padding:10px 0;background:var(--bg-page);border-bottom:1px solid var(--border-subtle)}
+.v-changes .chgpos{min-width:104px;font-size:13px;font-weight:500;text-align:center;color:var(--text-secondary)}
+.v-changes .chgonly{margin-left:auto;align-items:center}
+.v-changes .chgmain>.msg{margin-bottom:16px}
+.v-changes .chgprose{padding-left:28px;max-width:calc(var(--measure) + 28px)}
+.v-changes .prose [id^="chg-"]{scroll-margin-top:136px}
+.v-changes .prose :is(.dadd,.ddel,.dchg)::before{position:absolute;left:-16px;top:0;font-size:14px;font-weight:700;line-height:var(--doc-body-lh)}
+.v-changes .prose .dadd::before{content:"+" / "";color:var(--text-success)}
+.v-changes .prose .ddel::before{content:"-" / "";color:var(--text-danger)}
+.v-changes .prose .dchg::before{content:"~" / "";color:var(--text-warning)}
+.v-changes .prose li:is(.dadd,.ddel,.dchg)::before{left:-38px} /* list items: the sign sits left of the bullet, in line with the signs on paragraphs */
+.v-changes .prose tr::before{content:none}
+.v-changes.onlychg .chgprose .dsame:not(h2,h3,h4,h5,h6){display:none}
+@media (max-width:1279px){
+  .v-changes .chggrid{grid-template-columns:minmax(0,1fr);gap:16px}
+  .v-changes .chgside,.v-changes .chgmain{grid-column:1;grid-row:auto}
+  .v-changes .chgside{position:static;max-height:none;overflow:visible;padding:0;max-width:720px}
+}
+@media (max-width:767px){
+  .v-changes .cmpform .field{width:100%}
+  .v-changes .cmpform .btn{width:100%}
+  .v-changes .chgnav .btn{flex:1}
+  .v-changes .chgpos{order:-1;flex-basis:100%;text-align:left}
+  .v-changes .chgonly{margin-left:0}
+  .v-changes .chgprose{padding-left:20px}
+  .v-changes .chgsecs a{padding:6px 0}
+}
+@media (max-width:767px){
+  /* Phones: Filters button and the order and view controls share the toolbar row; the filters open in a panel below it */
+  .v-library .libfilters{position:static;gap:4px;padding:0 0 12px}
+  :is(.v-library,.v-mine) .ftoggle{display:inline-flex;flex:none;padding:0 12px}
+  /* The Library keeps its order beside Filters (with a count) on a 375 px phone (28 Dec 2026) */
+  .v-library .libctl{gap:6px}
+  :is(.v-library,.v-mine) .ftoggle[aria-expanded=true]{background:var(--bg-selected)}
+  .v-library .fchips{flex-wrap:nowrap;overflow-x:auto;margin:0 -4px;padding:0 4px}
+  :is(.v-library,.v-mine) .fpanel{order:3;flex-basis:100%;display:none;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;border:1px solid var(--border-subtle);border-radius:var(--r-xl);background:var(--bg-subtle)}
+  :is(.v-library,.v-mine) .fopen .fpanel{display:grid}
+  :is(.v-library,.v-mine) .fpanel .selw{width:100%}
+  :is(.v-library,.v-mine) .fpanel .selbtn{width:100%;max-width:none}
+  .v-library .fchip{flex:none;white-space:nowrap}
+  :is(.v-library,.v-mine) .fclear{flex:none;min-height:44px;white-space:nowrap}
+  .v-library .fsup{min-height:44px}
+  .v-library .reshead{margin-top:8px}
+  :is(.v-library,.v-home) .segview button{width:44px}
+  :is(.v-library,.v-home) .liblist .drow{padding:12px 16px}
+  .v-library .dwhere{line-height:22px}
+}
+
+/* Phones: checklist progress stays in view under the "On this page" bar while ticking (QA F28) */
+@media (max-width:767px){
+  .v-sop .ckprog{position:sticky;top:var(--ckprog-top,124px);z-index:4;box-shadow:0 4px 12px rgb(17 24 39/.06)}
+  .v-sop .ckprog .cknote{display:none}
+}
+
+/* 44 px tap targets on tablets as well as phones (R03, R07) */
+@media (max-width:1023px),(pointer:coarse){
+  .v-sop .prose .hlink{width:44px;height:44px;margin:-12px -10px -12px -2px}
+  /* Filter chips keep their 28 px pill look; the hit area grows to 44 px (F08, F09) */
+  .v-sop .tagchip{position:relative;min-width:44px;justify-content:center;margin:8px 0}
+  .v-sop .tagchip::after,.v-library .fchip::after{content:"";position:absolute;inset:-8px 0}
+  .v-sop .tags{gap:0 6px}
+  .v-sop .soprel>header .right .link{display:inline-flex;align-items:center;min-height:44px}
+  .v-sop .sopfacts dd>.link{display:inline-flex;align-items:center;min-height:44px}
+  .v-sop .prose .tick{min-height:44px;padding:9px 8px}
+  .v-sop .tl-bar a{min-height:44px}
+  .v-sop .sopver-h .link,.v-sop .ver-chg,.v-sop .railold .link{display:inline-flex;align-items:center;min-height:44px}
+  .v-sop .oldline .link{padding:12px 0}
+  .v-sop .ver-chg{margin:-4px 0 -10px}
+  /* The SOP name sits inside a sentence, so it stays inline; padding gives the 44 px hit area (D08) */
+  .v-history .vhead p .link{padding:12px 0}
+  /* Section links under a search result and popular searches are 44 px tall (D01, D10) */
+  .v-library .dwhere{row-gap:0}
+  .v-library .dwhere .link{display:inline-flex;align-items:center;min-height:44px}
+  .v-library .libpop .link{display:inline-flex;align-items:center;min-height:44px}
+  .v-changes .chgsecs a{display:flex;align-items:center;min-height:44px;padding:0}
+  .v-library .fchip{position:relative;margin:8px 0}
+  :is(.v-library,.v-mine) .fclear{min-height:44px}
+  .v-library .fsup{min-height:44px}
+  :is(.v-library,.v-home) .segview button{min-width:44px}
+}
+
+/* Library Grid/List switch: centre each icon in its segment (user, 2 Dec 2026). */
+:is(.v-library,.v-home) .segview button{display:inline-flex;align-items:center;justify-content:center}

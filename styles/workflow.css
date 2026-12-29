@@ -1,0 +1,649 @@
+/* Workflow and Admin screens: Approvals, Review, My SOPs, Admin. Built on Tasky (tasky-base.css, tasky.css) and sop.css.
+   Everything is scoped to .v-approvals, .v-review, .v-mine and .v-admin, plus .wf-dlg for this file's dialogs. */
+
+/* ---------- Shared pieces ---------- */
+:is(.v-approvals,.v-review,.v-mine,.v-admin) .muted{color:var(--text-tertiary)}
+:is(.v-approvals,.v-review,.v-mine,.v-admin) .wf-note{color:var(--text-secondary);line-height:20px}
+:is(.v-approvals,.v-review,.v-mine,.v-admin) .wf-quote{margin-top:6px;padding:8px 12px;border-left:3px solid var(--border-strong);background:var(--bg-subtle);border-radius:0 var(--r-md) var(--r-md) 0;color:var(--text-secondary);font-size:13px;line-height:20px;max-width:70ch;overflow-wrap:anywhere}
+
+/* Tabs at the top of a card: the card header is the Tasky tab bar (.utabs, Figma Tab Bar 12:550). Layout only here (C04). */
+:is(.v-review,.v-mine) .card>header:has(>.wf-tabs){min-height:0;padding:0;border-bottom:0;flex-wrap:nowrap}
+:is(.v-review,.v-mine) .wf-tabs{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+:is(.v-review,.v-mine) .wf-tabs::-webkit-scrollbar{display:none}
+:is(.v-review,.v-mine) .wf-tabs .count{font-weight:600}
+
+/* Status timeline (Tasky .steps and .dotline) */
+:is(.v-approvals,.v-review,.v-mine) .wf-steps{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
+:is(.v-approvals,.v-review,.v-mine) .wf-steps li{position:relative;display:flex;gap:10px;align-items:flex-start}
+:is(.v-approvals,.v-review,.v-mine) .wf-steps li:not(:last-child)::before{content:"";position:absolute;left:6px;top:19px;bottom:-11px;width:2px;border-radius:1px;background:var(--border-subtle)}
+/* Each step is a Figma Status ring (.ring in sop.css; Status Ring 11:446), 14 px. Its colour comes from the step's status
+   through STATE in js/ui.js (decision D4, F10). */
+:is(.v-approvals,.v-review,.v-mine) .wf-steps .dotline.ring{margin-top:2px}
+/* Older markup that still says done, now or no (the editor's status panel) gets the same ring colours */
+.dotline{border-color:var(--status-todo-ring)}
+.dotline.done{background:var(--status-complete-ring);border-color:var(--status-complete-ring)}
+.dotline.now{border-color:var(--status-review-ring)}
+.dotline.no{background:var(--bg-page);border-color:var(--status-blocked-ring)}
+:is(.v-approvals,.v-review,.v-mine) .wf-steps b{display:block;font-size:13px;font-weight:500;line-height:18px;color:var(--text-primary)}
+:is(.v-approvals,.v-review,.v-mine) .wf-steps .st-now b{font-weight:600}
+:is(.v-approvals,.v-review,.v-mine) .wf-steps .st-todo b{font-weight:400;color:var(--text-tertiary)}
+:is(.v-approvals,.v-review,.v-mine) .wf-steps small{display:block;margin-top:2px;color:var(--text-tertiary)}
+
+/* Tables that stack on phones */
+:is(.v-review,.v-admin) .wf-table td,:is(.v-review,.v-admin) .wf-table th[scope=row]{vertical-align:top}
+:is(.v-review,.v-admin) .wf-table th[scope=row]{background:none;height:auto;padding-top:12px;padding-bottom:12px;font-size:13px;font-weight:500;color:var(--text-primary);text-align:left;white-space:normal;border-top:1px solid var(--border-hairline)}
+:is(.v-review,.v-admin) .wf-table td{height:auto;padding-top:12px;padding-bottom:12px}
+:is(.v-review,.v-admin) .wf-table td.wrap{min-width:220px}
+
+/* Permission and not-found states */
+/* .wf-denied is the Tasky No access screen (.nf in sop.css, Auth/No Access 19:7359) */
+
+/* Dialogs opened from these screens */
+.wf-dlg .dlg-list{list-style:disc;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--text-secondary);line-height:20px}
+.wf-dlg textarea.inp{height:104px}
+
+/* ---------- Approvals queue ---------- */
+.v-approvals .q-card{margin-bottom:var(--page-gap)}
+.v-approvals .q-card>header h2,.v-approvals .card>header h2{display:flex;align-items:center;gap:8px}
+.v-approvals .q-group{display:flex;align-items:center;gap:8px;padding:16px 20px 8px;font-size:13px;font-weight:600;color:var(--text-secondary);border-top:1px solid var(--border-subtle)}
+.v-approvals .q-group:first-child{border-top:0}
+.v-approvals .q-table td{vertical-align:middle;height:64px}
+.v-approvals .q-table td.q-sop{white-space:normal;min-width:220px}
+.v-approvals .q-table .q-sop .dtitle{display:inline;font-size:14px}
+.v-approvals .q-table td small{display:block;margin-top:2px;color:var(--text-tertiary)}
+/* The type tag comes before the title, as in every other list (SOP light blue, Policy light purple) */
+:is(.v-approvals,.v-mine) .ttl{display:flex;align-items:baseline;gap:8px;min-width:0}
+:is(.v-approvals,.v-mine) .ttl .chip.type{flex:none;height:20px;padding:0 6px}
+.v-approvals .q-table td.q-as{white-space:normal;min-width:150px;color:var(--text-primary)}
+.v-approvals .q-table .q-act{text-align:right}
+.v-approvals .q-table td.q-wait{white-space:normal;min-width:120px}
+.v-approvals .q-table td.q-wait .chip{margin:2px 4px 2px 0}
+.v-approvals .q-table .who small{white-space:nowrap}
+/* Row hover is Figma's table row hover, bg/subtle (sop.css). The old override that removed it is gone (F37); bg/subtle keeps grey text above 4.5:1 (D07). */
+.v-approvals .q-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.v-approvals .wf-away{display:flex;flex-direction:column;gap:14px}
+.v-approvals .wf-away p{color:var(--text-secondary);line-height:20px}
+.v-approvals .wf-away .actions-row{justify-content:flex-start}
+
+/* ---------- Review ---------- */
+.v-review .rv-head{margin-bottom:10px}
+.v-review .rv-head h1{max-width:60ch}
+.v-review .rv-chips{display:flex;flex-wrap:wrap;gap:6px}
+.v-review .rv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-bottom:16px;color:var(--text-tertiary)}
+.v-review .rv-meta .who strong,.v-review .rv-meta .who small{display:block}
+.v-review .rv-meta .who strong{font-weight:500;color:var(--text-primary)}
+.v-review .rv-meta b{font-weight:500;color:var(--text-secondary)}
+.v-review .rv-sum{max-width:var(--measure);margin-bottom:16px;padding:14px 16px;border-radius:var(--r-xl);background:var(--bg-subtle);box-shadow:inset 0 0 0 1px var(--border-subtle)}
+.v-review .rv-sum h2{font-size:12px;font-weight:600;line-height:16px;color:var(--text-tertiary)}
+.v-review .rv-sum p{margin-top:4px;font-size:14px;line-height:22px;color:var(--text-primary)}
+.v-review .rv-notice{margin-bottom:16px;max-width:var(--measure)}
+.v-review .rv-grid{grid-template-columns:minmax(0,1fr)}
+.v-review .rv-side{position:sticky;top:80px}
+.v-review .rv-panel{padding:24px}
+.v-review .rv-panel:focus{outline:none}
+.v-review .rv-prose{padding-left:12px}
+.v-review .rv-dhead{display:flex;flex-direction:column;gap:12px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border-subtle)}
+.v-review .rv-dsum{font-size:14px;line-height:21px;color:var(--text-secondary)}
+.v-review .rv-dsum b{font-weight:600;color:var(--text-primary)}
+.v-review .rv-legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:12px;line-height:18px;color:var(--text-tertiary)}
+.v-review .rv-legend li{display:flex;align-items:center;gap:6px}
+.v-review .rv-jump{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:var(--text-tertiary)}
+.v-review .rv-jump ul{display:flex;flex-wrap:wrap;gap:4px 14px}
+.v-review .rv-jump .link{font-size:13px;line-height:20px;border-radius:var(--r-xs)}
+.v-review .rv-metachg{font-size:13px;color:var(--text-secondary)}
+.v-review .rv-metachg b{font-weight:600;color:var(--text-primary)}
+.v-review .rv-metachg ul{list-style:disc;padding-left:18px;margin-top:4px}
+.v-review .rv-dtable{border:1px solid var(--border-subtle);border-radius:var(--r-lg);border-collapse:separate;border-spacing:0;overflow:hidden}
+.v-review .rv-dtable th[scope=row]{width:190px;padding-left:16px;color:var(--text-tertiary);font-weight:500}
+.v-review .rv-dtable tr:first-child>*{border-top:0}
+.v-review .rv-dtable td{white-space:normal;color:var(--text-primary);padding-right:16px}
+.v-review .rv-dtable tr.chg>*{background:var(--bg-warning-light)}
+.v-review .rv-dtable td small{display:block;margin-top:4px;color:var(--text-secondary)}
+.v-review .rv-dtable tbody tr:hover{background:none}
+.v-review .wf-hist li{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--border-hairline)}
+.v-review .wf-hist li:first-child{border-top:0;padding-top:0}
+.v-review .wf-hist p{line-height:20px;color:var(--text-secondary)}
+.v-review .wf-hist p b{font-weight:600;color:var(--text-primary)}
+.v-review .wf-hist small{color:var(--text-tertiary)}
+.v-review .wf-hist .tile{width:32px;height:32px;background:var(--bg-success-subtle);color:var(--text-success)}
+.v-review .rv-route .body{display:flex;flex-direction:column;gap:14px}
+.v-review .rv-comment{display:flex;flex-direction:column;gap:12px}
+.v-review .rv-comment .actions-row{justify-content:flex-start}
+/* Decision bar: floats at the bottom of the window while the page scrolls */
+.v-review .rv-bar{position:sticky;bottom:16px;z-index:6;display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin-top:var(--page-gap);padding:12px 12px 12px 20px;background:#fff;border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-popover)}
+.v-review .rv-as{color:var(--text-tertiary);font-size:13px}
+.v-review .rv-as b{font-weight:600;color:var(--text-primary)}
+.v-review .rv-btns{margin-left:auto;display:flex;gap:8px}
+.v-review .rv-short{display:none}
+
+/* ---------- My SOPs (js/mine.js) ----------
+   One table, no tabs (product owner, 2 Dec 2026) and no group headings (28 Dec 2026); what needs you is sorted first.
+   The Library's toolbar sits above it (Status, Type and Department filters; shared rules in reader.css), with the search on the right.
+   The whole row opens the SOP; each row has at most one visible action (Edit, or a quiet link to what the row opens), and
+   Discard and Withdraw sit in the row's More actions menu. 8 px spacing. Tablets and small laptops tighten the cell padding
+   so the five columns fit their card; phones (below 768 px) turn each row into a compact card. */
+.v-mine .m-tools{margin:0 0 16px}
+.v-mine .m-search{width:280px;height:32px;margin-left:auto} /* as tall as the Toolbar buttons beside it */
+/* While a filter or search is on: how many it shows, then Clear filters */
+.v-mine .m-fsum{display:flex;align-items:center;gap:8px}
+.v-mine .m-fsum:empty{display:none}
+.v-mine .m-fcount{margin-left:4px;font-size:13px;line-height:20px;color:var(--text-tertiary);white-space:nowrap}
+/* The table fits its card at every width, so its wrapper doesn't clip the More actions menu */
+.v-mine .m-card .tw{overflow:visible}
+.v-mine .m-table th[scope=row],.v-mine .m-table td{height:auto;padding:12px;vertical-align:middle;white-space:normal;text-align:left;border-top:1px solid var(--border-hairline)}
+.v-mine .m-table th[scope=row]{padding-left:20px;min-width:220px;background:none;font-size:14px;font-weight:400;color:var(--text-primary)}
+.v-mine .m-table td:last-child{padding-right:20px}
+.v-mine thead .m-act{text-align:right}
+/* The whole row opens the SOP: the title link is stretched over it and stays the row's one focus stop (as Home's and the
+   Inbox's rows). The title keeps its colour on hover. */
+.v-mine .m-table tbody tr:hover{background:none}
+.v-mine .m-rec{position:relative}
+.v-mine .m-table .m-rec:hover>:is(th,td){background:var(--bg-subtle)}
+.v-mine .m-sop .dtitle{font-size:14px;line-height:20px;overflow-wrap:anywhere}
+.v-mine .m-sop .dtitle::after{content:"";position:absolute;inset:0}
+.v-mine .m-dept{min-width:120px}
+.v-mine td:is(.m-dept,.m-when){color:var(--text-secondary)} /* cells only: the column headings share one colour */
+.v-mine .m-table td:is(.m-st,.m-when,.m-act){white-space:nowrap}
+.v-mine td.m-when{font-variant-numeric:tabular-nums}
+/* Actions: the one visible action, then More actions in a fixed slot at the right edge, so both line up from row to row.
+   They sit above the stretched title link. */
+.v-mine .m-act{width:1%}
+.v-mine .m-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.v-mine .m-acts>*{position:relative;z-index:1}
+.v-mine .m-acts>.dmore{z-index:2}
+.v-mine .m-acts>.dmore.open{z-index:6} /* the open menu sits above the later rows (toggleShellMenu in js/app.js) */
+.v-mine .m-more .dmenu{width:auto;min-width:168px} /* one short item, so narrower than Home's menu */
+.v-mine .m-sp{flex:none;width:28px}
+.v-mine .m-view{display:inline-flex;align-items:center;min-height:28px;border-radius:var(--r-xs);font-size:13px;line-height:20px}
+/* Discard is the Tasky danger menu item (Menu Item 13:1056, Danger: text/danger on bg/danger-subtle), as Review's Reject */
+.v-mine .mi.danger{color:var(--text-danger)}
+.v-mine .mi.danger>.ic{color:currentColor}
+.v-mine .mi.danger:is(:hover,:focus){background:var(--bg-danger-subtle)}
+/* 44 px targets on tablets and touch screens */
+@media (pointer:coarse){.v-mine .m-search{height:44px}}
+@media (max-width:1023px),(pointer:coarse){
+  .v-mine .m-sp{width:44px}
+  .v-mine .m-view{min-height:44px}
+}
+/* Tablets and small laptops: tighter cells, so the five columns fit without scrolling sideways */
+@media (min-width:768px) and (max-width:1279px){
+  .v-mine .m-table :is(thead th,th[scope=row],td){padding-left:8px;padding-right:8px}
+  .v-mine .m-table :is(thead th:first-child,th[scope=row]){padding-left:16px}
+  .v-mine .m-table :is(thead th:last-child,td:last-child){padding-right:16px}
+  .v-mine .m-table th[scope=row]{min-width:160px}
+  .v-mine .m-dept{min-width:96px}
+}
+/* Phones: each row is a compact card. Type and title (More actions in the corner), then status, date and Edit on one line.
+   The department and the view links step out: the whole card opens the SOP. */
+@media (max-width:767px){
+  /* Search and the Filters button share the first row; the filters open below, then the summary */
+  .v-mine .m-search{order:-1;flex:1 1 0;width:auto;min-width:0;margin-left:0}
+  .v-mine .m-fsum{order:4;flex-basis:100%}
+  .v-mine .m-fcount{margin-left:0}
+  .v-mine .m-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .v-mine .m-table,.v-mine .m-table tbody{display:block}
+  .v-mine .m-rec{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 16px;border-top:1px solid var(--border-hairline)}
+  .v-mine .m-rec:first-child{border-top:0}
+  .v-mine .m-table .m-rec:hover>:is(th,td){background:none}
+  .v-mine .m-table tbody .m-rec:hover{background:var(--bg-subtle)}
+  .v-mine .m-table .m-rec>:is(th,td){display:block;min-width:0;height:auto;padding:0;border:0}
+  .v-mine .m-table .m-sop{flex:1 1 100%}
+  .v-mine .m-table .m-rec:has(.dmore) .m-sop{padding-right:44px}
+  .v-mine .m-sop .dtitle{font-size:15px;line-height:22px}
+  .v-mine .m-table .m-rec>td.m-dept,.v-mine .m-table .m-rec>td.m-act:empty{display:none}
+  .v-mine .m-table .m-act{width:auto;margin-left:auto}
+  .v-mine .m-view,.v-mine .m-sp{display:none}
+  .v-mine .m-acts>.dmore{position:absolute;top:4px;right:8px}
+}
+
+/* ---------- Admin ---------- */
+/* Settings layout (Tasky Settings template 21:14004, F20): the Settings menu in a 220 px column, 32 px gap, then the cards */
+.v-admin .setcols{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
+.v-admin .setnav{display:flex;flex-direction:column;gap:2px;position:sticky;top:88px}
+.v-admin .setcap{display:flex;align-items:center;height:28px;padding:0 12px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-tertiary)} /* Overline/Section */
+.v-admin .setnav a{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:var(--r-md);font-size:14px;font-weight:500;color:var(--text-secondary)} /* Settings Nav Item 12:676 */
+.v-admin .setnav a:hover{background:rgb(17 24 39/.05)}
+.v-admin .setnav a[aria-current]{background:var(--bg-selected);color:var(--text-primary)}
+.v-admin .setnav a>span:first-child{flex:1;min-width:0}
+.v-admin .a-panel{min-width:0}
+/* Settings cards (Settings/Date and Time 19:6466): 760 px, border/default, "Title (i)" header 20/24/16, body under a hairline */
+.v-admin .scard{max-width:760px;border-color:var(--border-default)}
+.v-admin .scard.as-prevcard{max-width:none}
+.v-admin .scard:has(.d-table){max-width:none} /* the Departments table uses the full page width (user, 3 Dec 2026) */
+.v-admin .scard>header{min-height:0;padding:20px 24px 16px;gap:4px;border-bottom:1px solid var(--border-hairline)}
+.v-admin .scard>header h2{font-size:16px;line-height:20px}
+.v-admin .scard>header .right{padding:0}
+.v-admin .scard>.body{padding:20px 24px 24px}
+.v-admin .scard .wf-table th:first-child,.v-admin .scard .wf-table td:first-child{padding-left:24px}
+.v-admin .scard .wf-table th:last-child,.v-admin .scard .wf-table td:last-child{padding-right:24px}
+.v-admin .sec-head{max-width:760px}
+.v-admin form .sec-head{max-width:none}
+/* Info Tip 12:758: a 20 px button with a 14 px info icon (a 44 px tap area on touch). The tooltip shows on hover and on focus,
+   so a tap opens it too, and admin.js shifts it sideways (--tip-x) to keep it inside the screen. */
+.v-admin .infotip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:var(--r-sm);color:var(--text-tertiary)}
+.v-admin .infotip:hover{background:var(--bg-hover);color:var(--text-secondary)}
+.v-admin .infotip .tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(calc(-50% + var(--tip-x,0px)));width:max-content;max-width:min(280px,calc(100vw - 24px));padding:8px 10px;background:#fff;border:1px solid var(--border-default);border-radius:var(--r-md);box-shadow:0 8px 24px rgb(17 24 39/.12),0 1px 3px rgb(17 24 39/.06);font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);text-align:left;white-space:normal;opacity:0;pointer-events:none;z-index:40;transition:opacity .12s}
+.v-admin .infotip:is(:hover,:focus) .tip{opacity:1}
+@media (pointer:coarse){.v-admin .infotip::after{content:"";position:absolute;inset:-12px}}
+@media (prefers-reduced-motion:reduce){.v-admin .infotip .tip{transition:none}}
+/* Save bar (Save Bar 12:821, F23): sticky at the bottom, 560 px, 50 px, Popover Strong; warning icon and text, Discard and Save changes */
+.v-admin .savebar{position:sticky;bottom:16px;z-index:6;display:flex;align-items:center;gap:12px;width:min(560px,100%);min-height:50px;margin:16px auto 0;padding:7px 8px 7px 16px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-popover-strong);animation:sb-in .18s ease-out}
+.v-admin .savebar[hidden]{display:none}
+.v-admin .sb-msg{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:13px;font-weight:500;color:var(--text-warning)}
+.v-admin .sb-acts{display:flex;gap:8px;flex:none}
+@keyframes sb-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.v-admin .savebar{animation:none}}
+/* Below 1024 px the Settings menu becomes a horizontal row (Figma's note on Settings Nav) */
+@media (max-width:1023px){
+  .v-admin .setcols{grid-template-columns:minmax(0,1fr);gap:16px}
+  .v-admin .setnav{position:static;flex-direction:row;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:-4px 0 0}
+  .v-admin .setnav::-webkit-scrollbar{display:none}
+  .v-admin .setcap{display:none}
+  .v-admin .setnav a{flex:none;min-height:44px;white-space:nowrap}
+}
+@media (max-width:767px){
+  .v-admin .scard>header{padding:16px 16px 12px}
+  .v-admin .scard>.body{padding:16px}
+  .v-admin .scard .wf-table th:first-child,.v-admin .scard .wf-table td:first-child{padding-left:16px}
+  .v-admin .savebar{flex-wrap:wrap;bottom:8px;padding:10px 12px}
+  .v-admin .sb-acts{width:100%}.v-admin .sb-acts .btn{flex:1}
+}
+.v-admin .sec-head{display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.v-admin .sec-head h2{font-size:16px;font-weight:600;line-height:24px}
+.v-admin .sec-head p{max-width:72ch;color:var(--text-tertiary)}
+.v-admin .sec-head .right{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.v-admin .as-msg{margin-bottom:16px}
+.v-admin .card>header h2{display:flex;align-items:center;gap:8px}
+.v-admin .card .empty{padding:40px 20px}
+
+/* Reading styles */
+.v-admin .as-status{margin-bottom:16px;max-width:880px}
+.v-admin .as-status:empty{display:none}
+.v-admin .as-errs{list-style:disc;margin:6px 0 0 18px}
+.v-admin .as-errs a{color:inherit}
+.v-admin .as-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1279px){.v-admin .as-grid{grid-template-columns:minmax(0,1fr)}.v-admin .as-prevcard{position:static}}
+.v-admin .as-prevcard{position:sticky;top:80px}
+.v-admin .as-sizes th[scope=col]{white-space:nowrap}
+.v-admin .as-sizes .inp{width:64px;height:34px;padding:0 8px;text-align:center;font-variant-numeric:tabular-nums} /* Input/Number 22:15199: a compact centred field (F29) */
+.v-admin .as-sizes .err{display:block;max-width:220px;margin-top:4px;white-space:normal}
+.v-admin .as-sizes tbody tr:hover{background:none}
+/* Text sizes per device: one switch picks Desktop, Tablet or Mobile; each row shows the other two devices underneath */
+.v-admin .as-devbar{padding:16px 20px 8px}
+.v-admin .as-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+.v-admin .as-seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.v-admin .as-errn{min-width:20px;height:20px;padding:0 6px;border-radius:var(--r-full);background:var(--bg-danger);color:#fff;font-size:12px;font-weight:600;line-height:20px} /* Count Badge 11:613 shape (20 px, 12/600); the danger fill isn't in Figma yet (F24) */
+.v-admin .as-errn[hidden]{display:none}
+.v-admin .as-sizes .as-lvl{display:block}
+.v-admin .as-sizes .as-other{display:block;margin-top:2px;font-size:12px;line-height:16px;font-weight:400;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+.v-admin .as-sizes .as-other span+span::before{content:", "}
+.v-admin .as-sizes .as-bodyrow>*{border-top:1px solid var(--border-subtle)}
+/* Settings segmented controls: Figma Segmented/Settings 12:581, 32px buttons in a 36px track (C09) */
+.v-admin :is(.as-seg,.as-pseg) button{height:32px}
+.v-admin .as-prevstage{padding:12px;border-radius:var(--r-lg);background:var(--bg-subtle)}
+.v-admin .as-prose[data-dev=tablet]{max-width:600px;margin:0 auto}
+.v-admin .as-prose[data-dev=mobile]{max-width:375px;margin:0 auto;padding:16px 16px 4px}
+.v-admin .as-rules{padding:12px 20px 18px;line-height:18px}
+.v-admin .as-colors{display:flex;flex-direction:column;gap:20px}
+.v-admin .as-cin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.v-admin .as-swatch{flex:none;width:44px;height:40px;padding:3px;border:1px solid var(--border-default);border-radius:var(--r-md);background:#fff;cursor:pointer}
+.v-admin .as-hex{width:120px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px}
+.v-admin .as-prose{max-width:none;padding:20px 20px 4px;border:1px solid var(--border-subtle);border-radius:var(--r-lg);background:#fff}
+.v-admin .as-prose h1{margin-top:0}
+
+/* Departments and people */
+.v-admin .stk .selw{min-width:200px;max-width:280px}
+.v-admin .tw:has(.d-table){overflow:visible} /* the line manager menu isn't clipped; the table never scrolls sideways */
+.v-admin .stk td .help{display:block;margin-top:6px;max-width:280px;white-space:normal}
+.v-admin .stk td .help .link{font-size:12px}
+.v-admin .stk th[scope=row] small{display:block;margin-top:2px;font-weight:400;color:var(--text-tertiary)}
+.v-admin .stk th[scope=row] b{font-size:14px;font-weight:500}
+.v-admin .d-notes{white-space:normal}
+.v-admin .d-notes .chip{margin:0 4px 4px 0}
+.v-admin .toggle::before{content:"";position:absolute;inset:-12px -8px}
+.v-admin .toggle:disabled{opacity:.5;cursor:not-allowed}
+.v-admin .toggle:focus-visible{box-shadow:var(--focus-ring)}
+
+/* Approval rules */
+.v-admin .ar-policy{display:flex;flex-direction:column}
+.v-admin .ar-policy div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;padding:12px 20px;border-top:1px solid var(--border-hairline)}
+.v-admin .ar-policy div:first-child{border-top:0}
+.v-admin .ar-policy dt{font-weight:500;color:var(--text-primary)}
+.v-admin .ar-policy dd{color:var(--text-secondary)}
+.v-admin .ar-body{display:flex;flex-direction:column;gap:18px}
+.v-admin .ar-types{margin:0;padding:0;border:0;min-width:0}
+.v-admin .ar-types legend{padding:0;font-weight:500;color:var(--text-secondary);line-height:16px}
+.v-admin .ar-types .help{display:block;margin-top:4px}
+.v-admin .ar-checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 16px;margin-top:8px}
+.v-admin .ar-check{min-height:36px;align-items:center}
+.v-admin .ar-check input{margin-top:0}
+.v-admin .ar-timers{grid-template-columns:repeat(2,minmax(0,1fr))}
+.v-admin .ar-body .actions-row{justify-content:flex-start}
+.v-admin .ar-check-card .form{grid-template-columns:minmax(0,1fr)}
+.v-admin .ar-intro{margin-bottom:14px}
+.v-admin .ar-out{margin-top:18px;display:flex;flex-direction:column;gap:12px}
+.v-admin .ar-sentence{display:flex;gap:10px;padding:12px 14px;border-radius:var(--r-lg);background:var(--bg-brand-tint);box-shadow:inset 0 0 0 1px var(--border-brand-hover);font-size:14px;line-height:21px;color:var(--text-primary)}
+.v-admin .ar-sentence .ic{margin-top:3px;color:var(--text-brand)}
+.v-admin .ar-steps{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.v-admin .ar-steps li{display:flex;align-items:flex-start;gap:10px}
+.v-admin .ar-steps b{display:block;font-size:12px;font-weight:600;color:var(--text-tertiary)}
+.v-admin .ar-steps span{color:var(--text-primary)}
+.v-admin .ar-n{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--bg-brand-subtle);color:var(--text-brand)!important;font-size:12px;font-weight:600}
+
+/* Audit log */
+.v-admin .au-filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:12px;padding:16px 20px;border-bottom:1px solid var(--border-subtle)}
+.v-admin .au-count{padding:10px 20px 0;font-size:12px;color:var(--text-tertiary)}
+.v-admin .au-table td small{display:block;color:var(--text-tertiary)}
+.v-admin .au-table .who{gap:8px}
+.v-admin .au-table .who .av{width:24px;height:24px;font-size:12px}
+.v-admin .au-table .who strong{font-size:13px}
+.v-admin .au-table .who small{display:none}
+
+/* Problems reported */
+.v-admin .rp-list{display:flex;flex-direction:column}
+.v-admin .rp-item{display:flex;gap:16px;padding:16px 20px;border-top:1px solid var(--border-hairline)}
+.v-admin .rp-item:first-child{border-top:0}
+.v-admin .rp-main{min-width:0;flex:1}
+.v-admin .rp-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+
+/* ---------- Tablet ---------- */
+@media (max-width:1023px){
+  .v-approvals .q-grid,.v-review .rv-grid,.v-admin .as-grid,.v-admin .ar-grid{grid-template-columns:minmax(0,1fr)}
+  .v-review .rv-side,.v-admin .as-prevcard{position:static}
+  .v-admin .au-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ---------- Phone ---------- */
+@media (max-width:767px){
+  /* Queue rows become cards */
+  .v-approvals .q-table thead,.v-admin .stk thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .v-approvals .q-table,.v-approvals .q-table tbody{display:block}
+  .v-approvals .q-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:16px;border-top:1px solid var(--border-hairline)}
+  .v-approvals .q-table tbody tr:first-child{border-top:0}
+  .v-approvals .q-table td{display:block;height:auto;padding:0!important;border:0;white-space:normal;min-width:0!important}
+  .v-approvals .q-table .q-sop,.v-approvals .q-table td:nth-child(2),.v-approvals .q-table .q-wait,.v-approvals .q-table .q-act{grid-column:1/-1}
+  .v-approvals .q-table td:nth-child(3)::before,.v-approvals .q-table td.q-as::before{content:attr(data-label);display:block;margin-bottom:2px;font-size:12px;line-height:16px;color:var(--text-tertiary)}
+  .v-approvals .q-table .q-act{text-align:left}
+  .v-approvals .q-table .q-act .btn{width:100%}
+  .v-approvals .q-group{padding:16px 16px 4px}
+
+  /* Admin tables stack: one record per block, label above value */
+  .v-admin .stk,.v-admin .stk tbody,.v-admin .stk tr,.v-admin .stk td,.v-admin .stk th[scope=row]{display:block}
+  .v-admin .stk tr{padding:14px 16px;border-top:1px solid var(--border-hairline)}
+  .v-admin .stk tbody tr:first-child{border-top:0}
+  .v-admin .stk tbody tr:hover{background:none}
+  .v-admin .stk td,.v-admin .stk th[scope=row]{height:auto;padding:0!important;border:0;white-space:normal;min-width:0!important}
+  .v-admin .stk td{margin-top:12px}
+  .v-admin .stk td[data-label]::before{content:attr(data-label);display:block;margin-bottom:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--text-tertiary)}
+  .v-admin .stk .selw{width:100%;max-width:none}
+  .v-admin .stk td .help{max-width:none}
+  .v-admin .au-filters{grid-template-columns:minmax(0,1fr);padding:16px}
+  .v-admin .au-count{padding:10px 16px 0}
+  .v-admin .ar-policy div{grid-template-columns:minmax(0,1fr);gap:2px;padding:12px 16px}
+  .v-admin .ar-checks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .v-admin .ar-timers{grid-template-columns:minmax(0,1fr)}
+  .v-admin .as-sizes th:first-child,.v-admin .as-sizes td:first-child{padding-left:16px}
+  .v-admin .as-sizes th:last-child,.v-admin .as-sizes td:last-child{padding-right:16px}
+  .v-admin .as-sizes .inp{width:100%;min-width:64px;height:44px}
+  .v-admin .as-devbar{padding:12px 16px 8px}
+  .v-admin .as-seg button{padding:0 4px}
+  .v-admin .as-prevstage{padding:8px}
+  .v-admin .as-rules{padding:12px 16px 16px}
+  .v-admin .as-swatch{width:48px;height:44px}
+  .v-admin .as-hex{flex:1;width:auto;min-width:0}
+  .v-admin .sec-head .right{margin-left:0;width:100%}
+  .v-admin .sec-head .right .btn{flex:1 1 auto}
+  .v-admin .rp-item{flex-direction:column;gap:10px;padding:16px}
+  .v-admin .rp-side{flex-direction:row;align-items:center;justify-content:space-between}
+
+  /* Review */
+  .v-review .rv-panel{padding:16px}
+  .v-review .rv-prose{padding-left:12px}
+  .v-review .rv-dtable th[scope=row]{width:120px;padding-left:12px}
+  .v-review .rv-bar{bottom:var(--stick,0px);margin:16px -16px 0;padding:10px 16px calc(10px + var(--safe,0px));border-radius:0;border-width:1px 0 0;box-shadow:none} /* top border only, no literal shadow (F23) */
+  .v-review .rv-bar:has([data-act=wf-approve]) .rv-as{display:none}
+  .v-review .rv-btns{margin-left:auto}
+  .v-review .rv-bar:has([data-act=wf-approve]) .rv-btns{width:100%;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.35fr) minmax(0,1.1fr);gap:8px}
+  .v-review .rv-btns .btn{height:48px;padding:0 8px;font-size:14px;border-radius:var(--r-lg)}
+  .v-review .rv-btns .btn .ic{display:none}
+  .v-review .rv-long{display:none}
+  .v-review .rv-short{display:inline}
+  .v-review .rv-bar .rv-as{flex:1;min-width:0}
+}
+@media (prefers-reduced-motion:reduce){.v-review *{scroll-behavior:auto!important}}
+
+/* Reject under "More" on phones, so it isn't next to Approve (UX section 6, QA F30) */
+.v-review .rv-morew{position:relative;display:none}
+.v-review .rv-pop{position:absolute;bottom:calc(100% + 4px);left:0;min-width:160px;background:var(--bg-page);border:1px solid var(--border-default);border-radius:var(--r-xl);box-shadow:var(--sh-popover);padding:6px;z-index:10}
+.v-review .rv-pop[hidden]{display:none}
+/* Danger menu item (Figma Menu Item 13:1056, Danger: text/danger on bg/danger-subtle); 44px, as it only shows below 1024px (C06) */
+.v-review .rv-popitem{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border-radius:var(--r-sm);color:var(--text-danger);font-size:13px;font-weight:500;text-align:left}
+.v-review .rv-popitem:hover,.v-review .rv-popitem:focus-visible{background:var(--bg-danger-subtle)}
+@media (max-width:767px){
+  .v-review .rv-rej{display:none}
+  .v-review .rv-morew{display:block;flex:none}
+  .v-review .rv-more{width:48px;min-width:48px;flex:none;padding:0}
+}
+@media (max-width:767px){ .v-review .rv-more .ic{display:block!important;margin:0 auto} }
+
+/* ---------- QA fixes, 1 Dec 2026 ---------- */
+/* Changes are marked the same way as on "What changed": +, - and ~ with bars (U33) */
+.v-review .rv-prose{padding-left:28px}
+.v-review .prose :is(.dadd,.ddel,.dchg)::before{position:absolute;left:-16px;top:0;font-size:14px;font-weight:700;line-height:var(--doc-body-lh)}
+.v-review .prose .dadd::before{content:"+" / "";color:var(--text-success)}
+.v-review .prose .ddel::before{content:"-" / "";color:var(--text-danger)}
+.v-review .prose .dchg::before{content:"~" / "";color:var(--text-warning)}
+.v-review .prose li:is(.dadd,.ddel,.dchg)::before{left:-38px}
+.v-review .prose tr::before{content:none}
+.v-review .rv-only{min-height:36px;align-items:center}
+.v-review .rv-only input{margin-top:0}
+.v-review .onlychg .rv-prose .dsame:not(h2,h3,h4,h5,h6){display:none}
+.v-review .rv-maincol{min-width:0}
+/* The side column scrolls with the page, so the decision bar never sits over the Comment card (U26) */
+.v-review .rv-side{position:static}
+html:has(.v-review .rv-bar){scroll-padding-bottom:120px}
+
+/* Small laptops: the review page goes to one column, so the SOP keeps a readable width (R01) */
+@media (max-width:1279px){
+  .v-review .rv-grid{grid-template-columns:minmax(0,1fr)}
+}
+/* Tablets and small laptops: queue rows are cards, so Waiting and Review are always in view (R02) */
+@media (max-width:1279px){
+  .v-approvals .q-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .v-approvals .q-table,.v-approvals .q-table tbody{display:block}
+  .v-approvals .q-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:16px 20px;border-top:1px solid var(--border-hairline)}
+  .v-approvals .q-table tbody tr:first-child{border-top:0}
+  .v-approvals .q-table td{display:block;height:auto;padding:0!important;border:0;white-space:normal;min-width:0!important}
+  .v-approvals .q-table .q-sop,.v-approvals .q-table td:nth-child(2){grid-column:1/-1}
+  .v-approvals .q-table td:nth-child(3)::before,.v-approvals .q-table td.q-as::before,.v-approvals .q-table td.q-wait::before{content:attr(data-label);display:block;margin-bottom:2px;font-size:12px;line-height:16px;color:var(--text-tertiary)}
+  .v-approvals .q-table .q-act{grid-column:1/-1;text-align:left}
+}
+@media (min-width:768px) and (max-width:1279px){
+  .v-approvals .q-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
+  .v-approvals .q-table td{flex:1 1 140px}
+  .v-approvals .q-table .q-sop{flex-basis:100%}
+  .v-approvals .q-table .q-act{flex:none;margin-left:auto}
+}
+/* Small laptops: the departments table fits its card (R11) */
+@media (min-width:1024px) and (max-width:1279px){
+  .v-admin .stk .selw{min-width:170px}
+  :is(.v-review,.v-admin) .wf-table td.wrap{min-width:180px}
+}
+/* Tablets: Reject sits under "More", away from Approve, as on phones (R16) */
+@media (max-width:1023px){
+  .v-review .rv-rej{display:none}
+  .v-review .rv-morew{display:block;flex:none}
+  .v-review .rv-more{width:48px;min-width:48px;flex:none;padding:0}
+}
+/* 44 px tap targets on tablets as well as phones (R03, R07) */
+@media (max-width:1023px),(pointer:coarse){
+  .v-admin .as-swatch,.v-admin .as-sizes .inp,.v-admin :is(.as-seg,.as-pseg) button{height:44px}
+  .v-approvals .q-table .q-sop a.dtitle,.v-approvals .worklist a.dtitle{display:inline-flex;align-items:center;min-height:44px}
+}
+
+/* Review > Changes: the change summary, legend, filter and jump links sit in a right-hand column beside the text (user, 2 Dec 2026). */
+@media (min-width:1024px){
+  .v-review .rv-panel:has(> .rv-dhead){display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:32px;align-items:start}
+  .v-review .rv-panel > .rv-dhead{grid-column:2;grid-row:1;position:sticky;top:88px;margin:0;padding:0 0 0 24px;border-bottom:0;border-left:1px solid var(--border-subtle)}
+  .v-review .rv-panel > .rv-dhead + .rv-prose{grid-column:1;grid-row:1;min-width:0}
+  .v-review .rv-panel > .rv-dhead .rv-legend,.v-review .rv-panel > .rv-dhead .rv-jump,.v-review .rv-panel > .rv-dhead .rv-jump ul{flex-direction:column;align-items:flex-start}
+}
+
+/* Review > Changes: no change marking in the text (user, 2 Dec 2026). The text reads as the new version;
+   removed text is hidden, and "Only show changes" still hides the unchanged parts. */
+.v-review .rv-prose :is(.dadd,.ddel,.dchg){background:none;box-shadow:none;padding-left:0;margin-left:0;color:inherit;text-decoration:none;border-radius:0}
+.v-review .rv-prose :is(.dadd,.ddel,.dchg)::before{content:none}
+.v-review .rv-prose .ddel,.v-review .rv-prose del{display:none}
+.v-review .rv-prose ins{background:none;color:inherit;text-decoration:none}
+/* Change log column (user, 2 Dec 2026). */
+.v-review .rv-logh{font-size:14px;font-weight:600;line-height:20px;color:var(--text-primary)}
+.v-review .rv-logv{font-size:12px;line-height:18px;color:var(--text-tertiary);margin-top:-6px}
+.v-review .rv-log{display:flex;flex-direction:column;gap:8px}
+.v-review .rv-log li{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px;color:var(--text-primary)}
+.v-review .rv-logk{font-size:12px;line-height:16px;font-weight:600;color:var(--text-tertiary)}
+
+/* Departments are read-only: they come from the HRMS (user, 2 Dec 2026). */
+.v-admin .d-lead{display:block;font-size:13px;font-weight:500;line-height:20px;color:var(--text-primary)}
+.v-admin .d-mem{display:flex;flex-wrap:wrap;gap:0 4px;margin:0;padding:0;list-style:none;font-size:13px;line-height:20px;color:var(--text-primary)}
+.v-admin .d-mem li:not(:last-child)::after{content:","}
+.v-admin .d-mem small{color:var(--text-tertiary);font-size:12px}
+/* Departments table widths from tablet up: Department and Line manager stay readable, Members takes the rest (user, 3 Dec 2026). Phones stack each row as a card. */
+@media (min-width:768px){.v-admin .d-table{table-layout:fixed;width:100%}.v-admin .d-table thead th:nth-child(1){width:30%}.v-admin .d-table thead th:nth-child(2){width:24%}.v-admin .d-table tbody th small{white-space:nowrap}.v-admin .d-table thead th:nth-child(4){width:224px}
+  .v-admin .scard:has(.d-table){container:depts / inline-size}
+  /* Narrow table (small laptops and tablets): Edit and Remove are their icons alone */
+  @container depts (max-width:880px){
+    .v-admin .d-table thead th:nth-child(4){width:128px}
+    .v-admin .dp-btn{width:32px;padding:0;justify-content:center}
+    .v-admin .dp-btn>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  }
+}
+
+/* Settings sections: horizontal tabs across the top, Tasky tab style (user, 2 Dec 2026). */
+.v-admin .setcols{display:block}
+.v-admin .setnav{position:static;flex-direction:row;gap:24px;margin:0 0 24px;padding:0;border-bottom:1px solid var(--border-subtle);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.v-admin .setnav::-webkit-scrollbar{display:none}
+.v-admin .setcap{display:none}
+.v-admin .setnav a{flex:none;min-height:40px;padding:2px 2px 0;margin-bottom:-1px;border-radius:0;border-bottom:2px solid transparent;background:none;font-size:14px;font-weight:500;color:var(--text-tertiary);white-space:nowrap}
+.v-admin .setnav a:hover{background:none;color:var(--text-primary)}
+.v-admin .setnav a[aria-current]{background:none;color:var(--text-primary);font-weight:600;border-bottom-color:var(--border-focus)}
+.v-admin .setnav a:focus-visible{box-shadow:inset 0 0 0 2px var(--border-focus);border-radius:var(--r-sm)}
+@media (max-width:1023px),(pointer:coarse){.v-admin .setnav a{min-height:44px}}
+
+/* Settings tabs name the section, so no repeated heading; Reset stays on the right (user, 2 Dec 2026). */
+.v-admin .sec-head.sec-actions{justify-content:flex-end}
+
+/* ---------- Inbox (#/inbox, js/inbox.js): every notification on its own page (product owner, 28 Dec 2026) ----------
+   Head: title, "Mark all as read" and "Clear all" (every notification in the tab you're on). Under it the Tasky tabs (.utabs, as the Settings tabs)
+   All, Action and Information. One card holds the rows, grouped by day. Rows are the Tasky Inbox row 17:6454 from sop.css (.nrow):
+   unread ring, 32 px tile, title and time, message, optional button; here a read/unread icon button ends the title line. */
+.v-inbox .head .right{margin-left:auto}
+.v-inbox .btn[aria-disabled=true]{opacity:.5;cursor:default;transform:none}
+.v-inbox .btn[aria-disabled=true]:hover{background:var(--bg-page)}
+.v-inbox .ibx-bar{display:flex;align-items:center;gap:16px;margin:0 0 16px;border-bottom:1px solid var(--border-subtle)}
+.v-inbox .ibx-tabs{flex:1;min-width:0;align-self:stretch;padding:0;border-bottom:0}
+.v-inbox .ibx-card{overflow:hidden}
+.v-inbox .ibx-grp+.ibx-grp{border-top:1px solid var(--border-subtle)}
+.v-inbox .ibx-day{padding:16px 20px 4px;font-size:13px;font-weight:600;line-height:20px;color:var(--text-secondary)}
+.v-inbox .ibx-row{position:relative;display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px 16px 12px 20px;border-top:1px solid var(--border-hairline)}
+.v-inbox .ibx-row .nline{align-items:flex-start}
+.v-inbox .ibx-list>.ibx-row:first-child{border-top:0}
+.v-inbox .ibx-row:hover{background:var(--bg-subtle)}
+.v-inbox .ibx-row .tile.action{background:var(--bg-warning-light);color:var(--icon-warning)}
+.v-inbox .ibx-row p{max-width:var(--measure);overflow-wrap:anywhere}
+/* The whole row opens the notification; the title link is its one focus stop and keeps its colour on hover */
+.v-inbox .ibx-row .nline a,.v-inbox .ibx-row .nline a:hover{color:var(--text-primary);text-decoration:none}
+.v-inbox .ibx-row .nline a::after{content:"";position:absolute;inset:0}
+.v-inbox .ibx-row .nline a:focus-visible{box-shadow:none}
+.v-inbox .ibx-row:has(.nline a:focus-visible){box-shadow:inset 0 0 0 2px var(--border-focus)}
+.v-inbox .ibx-go{margin-top:8px}
+.v-inbox .ibx-go .btn,.v-inbox .ibx-btns{position:relative;z-index:1}
+/* Read/unread, then Clear on read rows. Centred on the 20 px title line; the negative margins keep that line 20 px tall */
+.v-inbox .ibx-btns{flex:none;display:flex;align-items:center;gap:2px;margin:-4px -6px -4px -4px}
+.v-inbox :is(.ibx-tog,.ibx-clr){flex:none;color:var(--text-tertiary)}
+.v-inbox :is(.ibx-tog,.ibx-clr):hover{background:var(--bg-hover);color:var(--text-primary)} /* neutral, not the danger hover of tasky.css .nrow .iconbtn */
+/* Touch: the read/unread button is 44 px (sop.css) and stays centred on the title line */
+@media (max-width:1023px),(pointer:coarse){
+  .v-inbox .ibx-btns{gap:0;margin:-12px -12px -12px -8px}
+}
+@media (max-width:767px){
+  .v-inbox .ibx-bar{gap:10px}
+  /* Fits at 375 px; on narrower phones the tabs scroll sideways, with the app's fade (.wf-tabs, scrollBoxes) */
+  .v-inbox .ibx-tabs{gap:16px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .v-inbox .ibx-tabs::-webkit-scrollbar{display:none}
+  .v-inbox .ibx-day{padding:14px 14px 2px}
+  .v-inbox .ibx-row{gap:10px;padding:12px 14px}
+  /* The time steps under the title, so the title keeps its width beside the row buttons */
+  .v-inbox .ibx-row .nline{flex-wrap:wrap;column-gap:8px;row-gap:0}
+  .v-inbox .ibx-row .nline small{order:3;flex-basis:100%}
+}
+
+/* ---------- Settings, People (#/admin/people): invitations and roles (product owner, 29 Dec 2026) ----------
+   The owner's row first, then people who haven't joined yet, then everyone else. One action per row; an invite's other actions
+   sit in its More actions menu, as in My SOPs. Phones stack each row as a card, like Departments. */
+.v-admin .scard:has(.pp-table){max-width:none;container:people / inline-size}
+.v-admin .tw:has(.pp-table){overflow:visible} /* the More actions menu isn't clipped */
+.v-admin .pp-table .who{min-width:0}
+.v-admin .pp-table .who>span:last-child{min-width:0}
+.v-admin .pp-table .who :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis}
+.v-admin .pp-table .who strong{font-weight:500}
+.v-admin .pp-table .who small{margin:0;color:var(--text-tertiary);font-weight:400}
+.v-admin .pp-table td{font-size:13px;color:var(--text-secondary)}
+.v-admin .pp-table tbody :is(td,th){vertical-align:middle}
+.v-admin .pp-acts>div{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.v-admin .pp-acts .dmore{position:relative;inset:auto;flex:none}
+.v-admin .pp-acts .dmenu{width:auto;min-width:168px}
+.v-admin .mi.danger{color:var(--text-danger)}
+.v-admin .mi.danger>.ic{color:currentColor}
+.v-admin .mi.danger:is(:hover,:focus){background:var(--bg-danger-subtle)}
+.pp-form{gap:16px}
+@media (min-height:560px){.dlg:has(.pp-form)>form>.body{overflow:visible}} /* the Department and Role lists open over the dialog edge */
+.pp-role{display:flex;flex-direction:column;gap:6px}
+.pp-role>.help:empty{display:none}
+/* Settings, SOP authors (#/admin/authors): filters, a selection bar that stays in view, then the table */
+.v-admin .scard:has(.sa-table),.v-admin .scard:has(.sa-filters){max-width:none}
+.v-admin .sa-filters{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))}
+.v-admin .sa-bar{display:flex;align-items:center;gap:16px;min-height:56px;padding:8px 20px;border-bottom:1px solid var(--border-subtle);background:var(--bg-page)}
+.v-admin .sa-bar p{flex:1;font-size:13px;color:var(--text-secondary)}
+.v-admin .sa-all{display:none}
+.v-admin .sa-table input{display:block;width:16px;height:16px;accent-color:var(--bg-brand,#0070c9)}
+.v-admin .sa-table td{font-size:13px;color:var(--text-secondary)}
+.v-admin .sa-table tbody :is(td,th){vertical-align:middle;white-space:normal}
+.v-admin .sa-table th[scope=row] :is(a,b){font-size:14px;font-weight:500}
+@media (min-width:768px){
+  .v-admin .sa-table{table-layout:fixed;width:100%}
+  .v-admin .sa-table thead th:nth-child(1){width:52px}
+  .v-admin .sa-table thead th:nth-child(2){width:42%}
+}
+@media (max-width:767px){
+  .v-admin .sa-filters{grid-template-columns:minmax(0,1fr)}
+  .v-admin .sa-bar{position:sticky;top:64px;z-index:3;gap:12px;padding:8px 16px}
+  .v-admin .sa-all{display:flex}
+  .v-admin .sa-table tbody tr{display:grid;grid-template-columns:28px repeat(2,minmax(0,1fr));gap:0 12px}
+  .v-admin .sa-table tbody th{grid-column:2/-1}
+  .v-admin .sa-table tbody td.sa-ck{margin-top:2px}
+  .v-admin .sa-table tbody td[data-label=Author],.v-admin .sa-table tbody td[data-label=Status]{grid-column:2}
+  .v-admin .sa-table tbody td[data-label=Department]{grid-column:3}
+}
+.pp-role .inp[readonly]{background:var(--bg-muted);color:var(--text-secondary)}
+@media (min-width:768px){
+  .v-admin .pp-table{table-layout:fixed;width:100%}
+  .v-admin .pp-table thead th:nth-child(1){width:31%}
+  .v-admin .pp-table thead th:nth-child(4){width:136px}
+  .v-admin .pp-table thead th:nth-child(5){width:184px}
+  .v-admin .pp-table :is(td,th){white-space:normal}
+  .v-admin .pp-table .who small{white-space:nowrap}
+  /* Narrow table (small laptops and tablets): Copy link is its icon alone, and long emails break before the @ */
+  @container people (max-width:880px){
+    .v-admin .pp-table thead th:nth-child(1){width:33%}
+    .v-admin .pp-table thead th:nth-child(4){width:132px}
+    .v-admin .pp-table thead th:nth-child(5){width:116px}
+    .v-admin .pp-copy{width:32px;padding:0;justify-content:center}
+    .v-admin .pp-copy>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  }
+}
+@media (max-width:767px){
+  /* Two columns under the person: department and role, then status and the actions */
+  .v-admin .pp-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+  .v-admin .pp-table tbody th{grid-column:1/-1}
+  .v-admin .pp-table .pp-acts{align-self:end}
+}
