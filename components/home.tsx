@@ -103,7 +103,7 @@ function RecentList({ docs }: { docs: DocMeta[] }) {
     <div data-recent-wrap ref={(el) => { el?.querySelector(".doclist")?.setAttribute("data-recent", ""); }}>
       <DocList docs={docs} summary={(d) => d.updated && d.summary ? <p className="dsum">{d.summary}</p> : null}
         meta={(d) => <>
-          {d.updated ? <span>Updated to {d.version}</span> : <Chip tone="ok">New</Chip>}<span>{org.deptName(d.deptId)}</span><span>{rel(d.publishedAt, org.today)}</span>
+          {d.updated ? <span>Updated to {d.version}</span> : <><Chip tone="ok">New</Chip>{d.version !== "1.0" && <span>Version {d.version}</span>}</>}<span>{org.deptName(d.deptId)}</span><span>{rel(d.publishedAt, org.today)}</span>
           {d.updated && <Link className="link hm-chg" href={`/sop/${d.slug}/changes`}>What changed<Sr> in {d.title}</Sr></Link>}
         </>} />
     </div>
