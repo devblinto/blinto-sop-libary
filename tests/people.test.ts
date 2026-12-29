@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDept, cancelInvite, changeInvite, invite, personForSignIn, removeDept, removePerson, renameDept, saveStyles, setAccess } from "@/server/people";
 import { authorRows, listDocs, listInvites, loadDirectory, loadStyles } from "@/server/queries";
-import { approve, createDraft, proposeUpdate, setAuthor } from "@/server/workflow";
+import { approve, createDraft, proposeUpdate, setAuthor, submit } from "@/server/workflow";
 import { makeOrg } from "@/lib/org";
 import { DEFAULT_STYLES } from "@/lib/styles";
 import { BODY, library, type Lib } from "./helpers";
@@ -125,6 +125,119 @@ describe("roles", () => {
     await L.save("ann", id, { html: BODY + "<p>x</p>" });
     await L.as("siam", (w) => removePerson(w, "ann"));
     expect((await L.as("bob", (w) => proposeUpdate(w, "office-hours"))).blocked).toBeUndefined();
+  });
+});
+
+describe("someone in several departments", () => {
+  const both = (access: "employee" | "lead" | "admin" = "employee", leads?: string[]) => L.as("siam", (w) => setAccess(w, "ann", "dev", access, { alsoIn: ["des", "des", "dev"], leads }));
+  /** A published Design SOP. */
+  const design = async () => { await L.send("siam", "Logo rules"); await L.db.execute("update revisions set department_id = 'des'"); };
+  it("can update the SOPs of each, and nobody else's", async () => {
+    await design();
+    await expect(L.as("ann", (w) => proposeUpdate(w, "logo-rules"))).rejects.toThrow("Only people in the department");
+    await both();
+    const o = await org();
+    expect([o.person("ann")!.deptId, o.person("ann")!.alsoIn]).toEqual(["dev", ["des"]]);
+    expect(["dev", "des", "ceo"].map((deptId) => o.canUpdate("ann", { deptId }))).toEqual([true, true, false]);
+    expect(o.canUpdate("ann", { deptId: null })).toBe(false);
+    expect(await L.notes("ann")).toEqual(["Your department or role changed"]);
+    const { id } = await L.as("ann", (w) => proposeUpdate(w, "logo-rules"));
+    await L.save("ann", id, { html: BODY + "<p>Leave space around it.</p>", summary: "Adds spacing." });
+    // It goes to the line manager of Ann's main department, not to Design's.
+    await L.as("siam", (w) => setAccess(w, "zoe", "des", "lead"));
+    expect(await L.as("ann", (w) => submit(w, id))).toMatchObject({ state: "pending-lm", approverId: "lead", homeDeptId: "dev" });
+  });
+  it("stops updates when they no longer work there", async () => {
+    await design(); await both();
+    const { id } = await L.as("ann", (w) => proposeUpdate(w, "logo-rules"));
+    await L.save("ann", id, { html: BODY + "<p>x</p>", summary: "x" });
+    await L.as("siam", (w) => setAccess(w, "ann", "dev", "employee"));
+    await expect(L.as("ann", (w) => submit(w, id))).rejects.toThrow("not in the department");
+    expect((await L.as("zoe", (w) => proposeUpdate(w, "logo-rules"))).blocked).toBeUndefined();
+  });
+  it("can manage one of them or both", async () => {
+    const dev = await L.send("bob", "Bob's SOP"), des = await L.send("zoe", "Zoe's SOP");
+    expect(await L.rev(des.id)).toMatchObject({ state: "pending-final", approverId: "siam", reason: "no-lead" });
+    await both("lead", ["dev", "des"]);
+    let o = await org();
+    expect(o.leadOf("ann").map((d) => d.id).sort()).toEqual(["des", "dev"]);
+    expect([o.roleLabel("ann"), o.roleLabel("ann", "des"), o.managesOnly("ann")]).toEqual(["Line manager, Design and Development", "Line manager, Design", ""]);
+    expect(await L.notes("ann")).toEqual(expect.arrayContaining(["You're line manager of Development", "You're line manager of Design", "Your department or role changed"]));
+    expect(await L.notes("lead")).toContain("Ann Dev is now line manager of Development");
+    expect(await L.rev(dev.id)).toMatchObject({ approverId: "ann" });
+    const next = await L.send("zoe", "Zoe's second SOP");
+    expect(next).toMatchObject({ state: "pending-lm", approverId: "ann", homeDeptId: "des" });
+    await L.as("ann", (w) => approve(w, next.id));
+    // Their own goes to the CEO, and it stays that way while they manage either department.
+    expect(await L.send("ann", "Ann's SOP")).toMatchObject({ state: "pending-final", approverId: "siam", reason: "author-is-lead" });
+    await both("lead", ["des"]);
+    o = await org();
+    expect([o.dept("dev")!.leadId, o.dept("des")!.leadId, o.managesOnly("ann")]).toEqual([null, "ann", "Design"]);
+    expect(await L.rev(dev.id)).toMatchObject({ state: "pending-final", approverId: "siam" });
+    expect(o.routeFor("ann").reason).toBe("author-is-lead");
+    await both("employee");
+    expect((await org()).leadOf("ann")).toEqual([]);
+  });
+  it("hears about everything that changed in one save", async () => {
+    const texts = async () => (await L.db.execute("select title || ': ' || body t from notifications where person_id = 'ann' order by created_at, title")) as unknown as { rows: { t: string }[] };
+    await both("lead", ["dev"]);
+    await L.db.execute("delete from notifications");
+    await both("lead", ["des"]);
+    expect((await texts()).rows.map((r) => r.t).sort()).toEqual(["You're line manager of Design: You approve SOPs written by people in Design.", "Your department or role changed: Line manager of Design, Development (also Design)."]);
+    // Ann only also works in Design, so its next line manager doesn't approve hers.
+    await both();
+    await L.as("siam", (w) => setAccess(w, "zoe", "des", "lead"));
+    expect((await L.db.execute("select body from notifications where person_id = 'zoe'") as unknown as { rows: { body: string }[] }).rows[0].body).toBe("You approve SOPs written by people whose main department is Design.");
+    // In one department, one notice says it all, as before.
+    await L.db.execute("delete from notifications");
+    await L.as("siam", (w) => setAccess(w, "bob", "dev", "lead"));
+    expect(await L.notes("bob")).toEqual(["You're line manager of Development"]);
+  });
+  it("doesn't tell a line manager that they joined their own team", async () => {
+    await L.as("siam", (w) => setAccess(w, "ann", "dev", "lead", { alsoIn: ["des"], leads: ["des"] }));
+    for (const id of ["bob", "lead"]) await L.as("siam", (w) => removePerson(w, id));
+    await L.db.execute("delete from notifications");
+    await L.as("siam", (w) => removeDept(w, "dev", "des"));
+    expect(await L.notes("ann")).toEqual(["You're now in Design"]);
+  });
+  it("only manages departments they work in", async () => {
+    await expect(both("lead", [])).rejects.toThrow("Choose at least one department");
+    await expect(both("lead", ["ceo"])).rejects.toThrow("has to work in the department");
+    await expect(L.as("siam", (w) => setAccess(w, "ann", "dev", "employee", { alsoIn: ["nowhere"] }))).rejects.toThrow("Choose a department");
+    await expect(L.as("siam", (w) => setAccess(w, "siam", "ceo", "owner", { alsoIn: ["dev"] }))).rejects.toThrow();
+    await expect(L.as("lead", (w) => setAccess(w, "lead", "dev", "lead", { alsoIn: ["des"] }))).rejects.toThrow("Only the owner");
+    await both("employee", ["dev", "des"]); // a role without a department to manage ignores the list
+    expect((await org()).isLead("ann")).toBe(false);
+  });
+  it("can be invited to several", async () => {
+    await L.as("siam", (w) => invite(w, "hr@x.test", "dev", ["des", "dev"]));
+    const [i] = await listInvites(L.db);
+    expect(i).toMatchObject({ deptId: "dev", alsoIn: ["des"] });
+    await L.as("siam", (w) => changeInvite(w, i.id, "des", ["dev"]));
+    const id = (await signIn("hr@x.test", "Hana HR"))!;
+    expect((await org()).person(id)).toMatchObject({ deptId: "des", alsoIn: ["dev"] });
+    await L.as("siam", (w) => removePerson(w, id));
+    await L.as("siam", (w) => invite(w, "hr@x.test", "des"));
+    await signIn("hr@x.test", "Hana HR");
+    expect((await org()).person(id)).toMatchObject({ deptId: "des", alsoIn: [] });
+  });
+  it("follows when a department is removed", async () => {
+    await both("lead", ["dev", "des"]);
+    await L.as("siam", (w) => setAccess(w, "bob", "dev", "employee", { alsoIn: ["ceo", "des"] }));
+    await L.as("siam", (w) => invite(w, "a@x.test", "ceo", ["des"]));
+    await expect(L.as("siam", (w) => removeDept(w, "des", null))).rejects.toThrow("Choose a department");
+    await L.as("siam", (w) => removeDept(w, "des", "dev"));
+    let o = await org();
+    expect(["ann", "bob", "zoe"].map((id) => [o.person(id)!.deptId, o.person(id)!.alsoIn])).toEqual([["dev", []], ["dev", ["ceo"]], ["dev", []]]);
+    expect((await listInvites(L.db))[0]).toMatchObject({ deptId: "ceo", alsoIn: ["dev"] });
+    expect(o.leadOf("ann").map((d) => d.id)).toEqual(["dev"]);
+    expect(await L.notes("ann")).toContain("Design was removed");
+    expect(await L.notes("zoe")).toContain("You're now in Development");
+    // A main department that goes takes the person to one they already work in, once.
+    await L.as("siam", (w) => removeDept(w, "dev", "ceo"));
+    o = await org();
+    expect(o.person("bob")).toMatchObject({ deptId: "ceo", alsoIn: [] });
+    expect((await listInvites(L.db))[0]).toMatchObject({ deptId: "ceo", alsoIn: [] });
   });
 });
 

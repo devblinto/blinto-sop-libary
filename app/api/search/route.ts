@@ -10,6 +10,6 @@ export async function GET(req: NextRequest) {
   const me = await signedInId();
   if (!me) return NextResponse.json({ error: "signed-out" }, { status: 401 });
   const db = getDb(), q = req.nextUrl.searchParams, [docs, dir] = await Promise.all([listDocs(db), loadDirectory(db)]);
-  const out = await search(db, docs, q.get("q") ?? "", { exact: q.get("exact") === "1", deptId: makeOrg(dir, dhakaToday()).person(me)?.deptId });
+  const out = await search(db, docs, q.get("q") ?? "", { exact: q.get("exact") === "1", depts: makeOrg(dir, dhakaToday()).deptsOf(me) });
   return NextResponse.json(out, { headers: { "Cache-Control": "private, no-store" } });
 }

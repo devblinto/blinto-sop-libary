@@ -73,7 +73,7 @@ export type AuthorTarget = { id: string; title: string; ownerId: string; state: 
 export function AuthorDialog({ sops, onClose, onDone }: { sops: AuthorTarget[]; onClose: () => void; onDone?: () => void }) {
   const { org, toast } = useApp(), { run, busy } = useAction(), [pid, setPid] = useState(""), [error, setError] = useState("");
   const one = sops.length === 1, same = sops.every((s) => s.ownerId === sops[0].ownerId) ? sops[0].ownerId : null, p = org.person(pid);
-  const people = org.people.filter((x) => x.active && x.id !== same).sort((a, b) => a.name.localeCompare(b.name)).map((x) => ({ value: x.id, label: `${x.name}, ${org.deptName(x.deptId)}` }));
+  const people = org.people.filter((x) => x.active && x.id !== same).sort((a, b) => a.name.localeCompare(b.name)).map((x) => ({ value: x.id, label: `${x.name}, ${org.placeLabel(x)}` }));
   const waiting = sops.filter((s) => isPending(s.state)).length, drafts = sops.filter((s) => isEditable(s.state)).length;
   const help = !p ? "" : [
     drafts && `${one ? "This draft moves" : `${plural(drafts, "draft")} ${drafts === 1 ? "moves" : "move"}`} to ${p.name}'s My SOPs.`,

@@ -1,5 +1,6 @@
 import { ACCESS, ESCALATE_DAYS, REMIND_DAYS, isPending, reviewMonths, wasPublished } from "./labels";
 import { addDays, addMonths, dayOf, workDays } from "./dates";
+import { listAnd } from "./text";
 import type { Access, Directory, DocType, Person, Rev, Route } from "./types";
 
 /** The parts of a revision that decide who can see it and act on it. */
@@ -18,6 +19,25 @@ export function makeOrg({ people, depts }: Directory, today: string) {
   const deptName = (id: string | null | undefined) => (id === "all" ? "All departments" : (dept(id)?.name ?? ""));
   const leadOf = (pid: string) => depts.filter((d) => d.leadId === pid);
   const isLead = (pid: string) => depts.some((d) => d.leadId === pid);
+  /** Every department someone works in, their main one first. */
+  const placesOf = (p: { deptId: string | null; alsoIn: string[] }) => [dept(p.deptId), ...depts.filter((d) => d.id !== p.deptId && p.alsoIn.includes(d.id))].filter((d) => d !== null);
+  const deptsOf = (pid: string) => { const p = person(pid); return p ? placesOf(p) : []; };
+  const inDept = (pid: string, deptId: string | null) => deptsOf(pid).some((d) => d.id === deptId);
+  /** "Operations & Finance (also People & Culture)" */
+  function placeLabel(p: { deptId: string | null; alsoIn: string[] }) {
+    const also = placesOf(p).filter((d) => d.id !== p.deptId).map((d) => d.name);
+    return (deptName(p.deptId) || "Not set") + (also.length ? ` (also ${listAnd(also)})` : "");
+  }
+  /** Whose SOPs the line manager of these departments approves. People who only also work there have another approver. */
+  function teamLabel(ids: string[], lead?: string | null) {
+    const names = ids.map(deptName), guests = people.some((p) => p.active && p.id !== lead && p.alsoIn.some((id) => ids.includes(id)));
+    return guests ? `people whose main department is ${names.join(" or ")}` : `people in ${listAnd(names)}`;
+  }
+  /** The departments a line manager manages, when that isn't every department they work in. */
+  function managesOnly(pid: string) {
+    const led = leadOf(pid);
+    return led.length && deptsOf(pid).some((d) => d.leadId !== pid) ? listAnd(led.map((d) => d.name)) : "";
+  }
   const isCEO = (pid: string) => pid === ceo?.id;
   const isOwner = (pid: string) => pid === owner?.id;
   const isAdmin = (pid: string) => !!person(pid)?.admin;
@@ -34,11 +54,11 @@ export function makeOrg({ people, depts }: Directory, today: string) {
     const p = person(pid);
     if (!p) return "";
     const led = leadOf(pid).filter((d) => !p.ceo || d.id !== p.deptId);
-    const at = led.find((d) => d.id === ctxDeptId) ?? led[0];
-    return [p.ceo && "CEO", at && `Line manager, ${at.name}`, isOwner(pid) && "Owner", p.admin && "Admin"].filter(Boolean).join(", ") || "Employee";
+    const at = led.find((d) => d.id === ctxDeptId)?.name ?? listAnd(led.map((d) => d.name));
+    return [p.ceo && "CEO", at && `Line manager, ${at}`, isOwner(pid) && "Owner", p.admin && "Admin"].filter(Boolean).join(", ") || "Employee";
   }
 
-  /* An employee's SOP goes to their own line manager, whichever department it's filed under. A line manager's, an Admin's
+  /* An employee's SOP goes to the line manager of their main department, whichever department it's filed under. A line manager's, an Admin's
      and the owner's go to the CEO, and so does everyone's in a department without a line manager. The CEO publishes directly.
      addedBy: who wrote it, if the owner has since changed its author. A line manager doesn't approve that one either. */
   function routeFor(authorId: string, addedBy: string | null = null): Route {
@@ -85,8 +105,8 @@ export function makeOrg({ people, depts }: Directory, today: string) {
     return r.approverId === pid || r.decision?.by === pid || dept(r.homeDeptId)?.leadId === pid;
   }
 
-  /** Only people in the department that owns an SOP, and the CEO, can propose an update. */
-  const canUpdate = (pid: string, r: { deptId: string | null }) => isCEO(pid) || (!!r.deptId && person(pid)?.deptId === r.deptId);
+  /** Only people who work in the department that owns an SOP, and the CEO, can propose an update. */
+  const canUpdate = (pid: string, r: { deptId: string | null }) => isCEO(pid) || inDept(pid, r.deptId);
   /** The CEO can't approve their own SOP, so they can't be given one that's waiting. */
   const canBeAuthor = (pid: string, r: Pick<Rev, "state">) => !(isCEO(pid) && isPending(r.state));
 
@@ -97,7 +117,7 @@ export function makeOrg({ people, depts }: Directory, today: string) {
   const reviewSoon = (r: { publishedAt: string; type: DocType }) => reviewDue(r) <= addDays(today, 30);
 
   return {
-    today, people, depts, ceo, owner, person, name, dept, deptName, leadOf, isLead, isCEO, isOwner, isAdmin, canSettings, isApprover,
+    today, people, depts, ceo, owner, person, name, dept, deptName, leadOf, isLead, placesOf, deptsOf, inDept, placeLabel, teamLabel, managesOnly, isCEO, isOwner, isAdmin, canSettings, isApprover,
     accessOf, accessLabel, roleLabel, routeFor, routeSentence, waitingDays, needsReminder, isEscalated, actingAs, canAct, canView,
     canUpdate, canBeAuthor, reviewDue, canReview, isOverdue, reviewSoon,
   };

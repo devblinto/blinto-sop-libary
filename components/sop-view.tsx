@@ -36,7 +36,7 @@ export function approvedBy(org: Org, r: Rev) {
 
 export async function SopMissing({ slug }: { slug: string }) {
   const { db, org, me } = await viewer(), words = tagWords(decodeURIComponent(slug)).slice(0, 80);
-  const like = (await search(db, await docsNow(), words, { deptId: me.deptId })).hits.filter((h) => h.where === "title" || h.where === "tags").slice(0, 5);
+  const like = (await search(db, await docsNow(), words, { depts: org.deptsOf(me.id) })).hits.filter((h) => h.where === "title" || h.where === "tags").slice(0, 5);
   return (
     <View name="sop"><div className="nf rdnf"><h1>We can't find that SOP</h1><p>There's no SOP at this address. It may have been renamed, or the link may be wrong.</p><SearchBox start={words} />
       {!!like.length && <section className="nfsug" aria-labelledby="nfsh"><h2 id="nfsh">Were you looking for one of these?</h2><ul>{like.map((h) => <li key={h.slug}><Link href={`/sop/${h.slug}`}>{h.title.join("")}</Link><small>{TYPES[h.type]}, {org.deptName(h.deptId)}</small></li>)}</ul></section>}

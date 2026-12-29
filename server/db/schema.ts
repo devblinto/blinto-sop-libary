@@ -16,6 +16,7 @@ export const people = pgTable("people", {
   email: text("email").notNull(),
   name: text("name").notNull(),
   deptId: text("department_id"),
+  alsoIn: text("also_in").array().notNull().default([]),
   tint: integer("tint").notNull().default(0),
   picture: text("picture"),
   admin: boolean("is_admin").notNull().default(false),
@@ -35,6 +36,7 @@ export const invites = pgTable("invites", {
   id: text("id").primaryKey(),
   email: text("email").notNull(),
   deptId: text("department_id").notNull(),
+  alsoIn: text("also_in").array().notNull().default([]),
   invitedBy: text("invited_by").notNull(),
   createdAt: createdAt(),
 });

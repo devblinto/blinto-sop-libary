@@ -67,7 +67,7 @@ function snippet(x: Index, words: string[], fallback: string): Marked {
   return mark(fallback, words);
 }
 
-export async function search(db: Db, docs: DocMeta[], q: string, o: { exact?: boolean; deptId?: string | null } = {}): Promise<SearchResult> {
+export async function search(db: Db, docs: DocMeta[], q: string, o: { exact?: boolean; depts?: { id: string }[] } = {}): Promise<SearchResult> {
   const typed = tokens(q.slice(0, 200));
   if (!typed.length) return { hits: [], corrected: null, suggestion: null, words: false };
   const idx = await indexes(db, docs), fixed = correct(typed, [...idx.values()]), words = o.exact ? typed : fixed.words;
@@ -91,7 +91,8 @@ export async function search(db: Db, docs: DocMeta[], q: string, o: { exact?: bo
       tags: where === "tags" ? d.tags.map((t) => t.replace(/-/g, " ")).filter((t) => res.some((re) => re.test(t))) : [], sections: secs.slice(0, 3).map(({ id, title }) => ({ id, title })), more: Math.max(0, secs.length - 3),
     } });
   }
-  found.sort((a, b) => b.score - a.score || Number(b.d.deptId === o.deptId) - Number(a.d.deptId === o.deptId) || a.d.title.localeCompare(b.d.title));
+  const near = (d: DocMeta) => Number(!!o.depts?.some((x) => x.id === d.deptId));
+  found.sort((a, b) => b.score - a.score || near(b.d) - near(a.d) || a.d.title.localeCompare(b.d.title));
   const better = fixed.changed ? fixed.words.join(" ") : null;
   return { hits: found.map((f) => f.hit), corrected: o.exact ? null : better, suggestion: o.exact ? better : null, words: true };
 }

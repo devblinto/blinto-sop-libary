@@ -2,7 +2,7 @@
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { ACCESS, isEditable } from "@/lib/labels";
 import { checkStyles, normStyles } from "@/lib/styles";
-import { cleanEmail, nameFromEmail, plural, slugify, squash, validEmail } from "@/lib/text";
+import { cleanEmail, listAnd, nameFromEmail, plural, slugify, squash, validEmail } from "@/lib/text";
 import type { Access, ReadingStyles, Rev } from "@/lib/types";
 import { departments, documents, invites, people, revisions, sessions, settings } from "./db/schema";
 import { toRev } from "./queries";
@@ -13,6 +13,8 @@ const needDept = (w: Work, id: string) => {
   if (!d) throw new Refused("Choose a department.");
   return d;
 };
+/** The other departments someone works in: real ones, each once, without their main one. */
+const others = (w: Work, deptId: string, ids: string[] = []) => [...new Set(ids)].filter((id) => id !== deptId).map((id) => needDept(w, id).id);
 const needPerson = (w: Work, id: string) => {
   const p = w.org.person(id);
   if (!p?.active) throw new Refused("That person isn't on the list any more.", "missing");
@@ -20,16 +22,16 @@ const needPerson = (w: Work, id: string) => {
 };
 
 /* ---------- Invites ---------- */
-export async function invite(w: Work, email: string, deptId: string) {
+export async function invite(w: Work, email: string, deptId: string, also?: string[]) {
   w.needOwner();
-  const to = cleanEmail(email), d = needDept(w, deptId);
+  const to = cleanEmail(email), at = { deptId: needDept(w, deptId).id, alsoIn: others(w, deptId, also) };
   if (!to) throw new Refused("Enter an email address.");
   if (!validEmail(to)) throw new Refused("Enter a full email address, like name@company.com.");
   const taken = (await w.tx.select({ id: people.id }).from(people).where(and(eq(people.email, to), eq(people.active, true)))).length
     + (await w.tx.select({ id: invites.id }).from(invites).where(eq(invites.email, to))).length;
   if (taken) throw new Refused("This email is already on the list.");
-  await w.tx.insert(invites).values({ id: newId(), email: to, deptId, invitedBy: w.me.id, createdAt: w.now });
-  await w.log("Invited a person", to, `Employee, ${d.name}`);
+  await w.tx.insert(invites).values({ id: newId(), email: to, ...at, invitedBy: w.me.id, createdAt: w.now });
+  await w.log("Invited a person", to, `Employee, ${w.org.placeLabel(at)}`);
   return to;
 }
 async function inviteById(w: Work, id: string) {
@@ -38,10 +40,10 @@ async function inviteById(w: Work, id: string) {
   if (!i) throw new Refused("That invite isn't there any more. The person may have joined.", "missing");
   return i;
 }
-export async function changeInvite(w: Work, id: string, deptId: string) {
-  const i = await inviteById(w, id), d = needDept(w, deptId);
-  await w.tx.update(invites).set({ deptId }).where(eq(invites.id, id));
-  await w.log("Changed an invite", i.email, `Employee, ${d.name}`);
+export async function changeInvite(w: Work, id: string, deptId: string, also?: string[]) {
+  const i = await inviteById(w, id), at = { deptId: needDept(w, deptId).id, alsoIn: others(w, deptId, also) };
+  await w.tx.update(invites).set(at).where(eq(invites.id, id));
+  await w.log("Changed an invite", i.email, `Employee, ${w.org.placeLabel(at)}`);
 }
 export async function cancelInvite(w: Work, id: string) {
   const i = await inviteById(w, id);
@@ -61,12 +63,12 @@ export async function personForSignIn(w: Work, googleEmail: string, googleName: 
   if (!i) return null;
   const name = squash(googleName).slice(0, 80) || nameFromEmail(email), id = known?.id ?? newId();
   // Someone who left and is invited again gets their old account back, with their SOPs.
-  if (known) await w.tx.update(people).set({ active: true, admin: false, name, picture, deptId: i.deptId, joinedAt: w.now }).where(eq(people.id, id));
-  else await w.tx.insert(people).values({ id, email, name, picture, deptId: i.deptId, tint: w.org.people.length % 6, joinedAt: w.now, createdAt: w.now });
+  if (known) await w.tx.update(people).set({ active: true, admin: false, name, picture, deptId: i.deptId, alsoIn: i.alsoIn, joinedAt: w.now }).where(eq(people.id, id));
+  else await w.tx.insert(people).values({ id, email, name, picture, deptId: i.deptId, alsoIn: i.alsoIn, tint: w.org.people.length % 6, joinedAt: w.now, createdAt: w.now });
   await w.tx.delete(invites).where(eq(invites.id, i.id));
   await w.reload();
-  await w.log("Joined", name, `Employee, ${w.org.deptName(i.deptId)}`);
-  await w.notify(w.org.owner?.id, { icon: "team", title: `${name} joined`, text: `Employee, ${w.org.deptName(i.deptId)}.`, link: "/settings/people" });
+  await w.log("Joined", name, `Employee, ${w.org.placeLabel(i)}`);
+  await w.notify(w.org.owner?.id, { icon: "team", title: `${name} joined`, text: `Employee, ${w.org.placeLabel(i)}.`, link: "/settings/people" });
   return id;
 }
 
@@ -98,29 +100,37 @@ async function giveLead(w: Work, deptId: string, pid: string) {
   const d = needDept(w, deptId), prev = d.leadId;
   if (prev === pid) return;
   await setLead(w, deptId, pid);
-  await w.notify(pid, { icon: "department", title: `You're line manager of ${d.name}`, text: `You approve SOPs written by people in ${d.name}.`, link: "/approvals" });
-  await w.notify(prev, { icon: "team", title: `${w.org.name(pid)} is now line manager of ${d.name}`, text: `They approve SOPs written by people in ${d.name} from now on.`, link: "/" });
+  await w.notify(pid, { icon: "department", title: `You're line manager of ${d.name}`, text: `You approve SOPs written by ${w.org.teamLabel([d.id], pid)}.`, link: "/approvals" });
+  await w.notify(prev, { icon: "team", title: `${w.org.name(pid)} is now line manager of ${d.name}`, text: `They approve SOPs written by ${w.org.teamLabel([d.id], pid)} from now on.`, link: "/" });
 }
 
 /* ---------- Roles ---------- */
-export async function setAccess(w: Work, pid: string, deptId: string, access: Access) {
+/** alsoIn: the other departments they work in. leads: the ones they manage as a line manager, their main one unless it says otherwise. */
+export async function setAccess(w: Work, pid: string, deptId: string, access: Access, more: { alsoIn?: string[]; leads?: string[] } = {}) {
   w.needOwner();
-  const p = needPerson(w, pid), d = needDept(w, deptId);
+  const p = needPerson(w, pid), d = needDept(w, deptId), alsoIn = others(w, deptId, more.alsoIn), lead = access.startsWith("lead");
+  const leads = lead ? [...new Set(more.leads ?? [d.id])] : [];
   if (!(access in ACCESS) || (access === "ceo") !== (p.ceo && access !== "owner")) throw new Refused("Choose a role.");
   if (p.owner) throw new Refused("To change the owner, make someone else the owner.");
   if (p.ceo && deptId !== p.deptId) throw new Refused("The CEO stays in their department.");
-  const was = `${w.org.accessLabel(p)}, ${w.org.deptName(p.deptId) || "Not set"}`, lead = access.startsWith("lead"), keeps = lead && d.leadId === pid;
+  if (p.ceo && alsoIn.length) throw new Refused("The CEO can already update SOPs in every department.");
+  if (lead && !leads.length) throw new Refused("Choose at least one department they manage.");
+  if (leads.some((id) => id !== d.id && !alsoIn.includes(id))) throw new Refused("A line manager has to work in the department they manage.");
+  const describe = () => `${w.org.accessLabel(w.org.person(pid)!)}${w.org.managesOnly(pid) && ` of ${w.org.managesOnly(pid)}`}, ${w.org.placeLabel(w.org.person(pid)!)}`;
+  const was = describe(), gained = leads.filter((id) => w.org.dept(id)?.leadId !== pid);
+  // With one department, hearing which one they manage now says it all. With several, other things can change in the same save.
+  const alsoChanged = (alsoIn.length || p.alsoIn.length) && (deptId !== p.deptId || access.endsWith("admin") !== p.admin || alsoIn.length !== p.alsoIn.length || alsoIn.some((id) => !p.alsoIn.includes(id)) || w.org.leadOf(pid).some((l) => !leads.includes(l.id)));
 
-  await w.tx.update(people).set({ deptId, admin: access.endsWith("admin") }).where(eq(people.id, pid));
+  await w.tx.update(people).set({ deptId, alsoIn, admin: access.endsWith("admin") }).where(eq(people.id, pid));
   await w.reload();
-  if (!p.ceo) for (const led of w.org.leadOf(pid)) if (!lead || led.id !== deptId) await setLead(w, led.id, null);
+  if (!p.ceo) for (const led of w.org.leadOf(pid)) if (!leads.includes(led.id)) await setLead(w, led.id, null);
   if (access === "owner") await giveOwner(w, pid);
-  if (lead && !keeps) await giveLead(w, deptId, pid);
-  else if (access !== "owner") await w.notify(pid, { icon: "team", title: "Your department or role changed", text: `${ACCESS[access]}, ${d.name}.`, link: "/" });
+  for (const id of gained) await giveLead(w, id, pid);
   await w.reload();
+  if (access !== "owner" && (!gained.length || alsoChanged)) await w.notify(pid, { icon: "team", title: "Your department or role changed", text: `${describe()}.`, link: "/" });
   // Their own SOPs that are waiting follow their new department and role.
   for (const r of await waiting(w, and(eq(revisions.authorId, pid), inArray(revisions.state, ["pending-lm", "pending-final"])))) await reroute(w, r, w.org.name(r.approverId));
-  await w.log("Changed department or role", p.name, `${was} -> ${w.org.accessLabel(w.org.person(pid)!)}, ${d.name}`);
+  await w.log("Changed department or role", p.name, `${was} -> ${describe()}`);
 }
 /** There is one owner. The one before stays the CEO, or becomes an Admin. */
 async function giveOwner(w: Work, pid: string) {
@@ -138,7 +148,7 @@ export async function removePerson(w: Work, pid: string) {
   if (p.owner) throw new Refused("The owner can't be removed. Make someone else the owner first.");
   if (p.ceo) throw new Refused("The CEO can't be removed.");
   for (const led of w.org.leadOf(pid)) await setLead(w, led.id, null);
-  await w.tx.update(people).set({ active: false, admin: false }).where(eq(people.id, pid));
+  await w.tx.update(people).set({ active: false, admin: false, alsoIn: [] }).where(eq(people.id, pid));
   await w.tx.delete(sessions).where(eq(sessions.personId, pid));
   // An update they started would stop anyone else from updating that SOP.
   const open = await w.tx.select({ id: revisions.id, state: revisions.state }).from(revisions).where(and(eq(revisions.authorId, pid), sql`${revisions.slug} is not null`, inArray(revisions.state, ["draft", "changes"])));
@@ -177,14 +187,16 @@ export async function removeDept(w: Work, id: string, toId: string | null) {
   if (id === w.org.ceo?.deptId) throw new Refused("The CEO's department can't be removed.");
   if (toId === id) throw new Refused("Choose another department.");
   const count = async (q: Promise<unknown[]>) => (await q).length;
-  const used = w.org.people.some((p) => p.deptId === id) || (await count(w.tx.select({ id: invites.id }).from(invites).where(eq(invites.deptId, id)).limit(1)))
+  const used = w.org.people.some((p) => p.deptId === id || p.alsoIn.includes(id)) || (await count(w.tx.select({ id: invites.id }).from(invites).where(sql`${invites.deptId} = ${id} or ${id} = any(${invites.alsoIn})`).limit(1)))
     || (await count(w.tx.select({ id: revisions.id }).from(revisions).where(sql`${revisions.deptId} = ${id} or ${revisions.homeDeptId} = ${id}`).limit(1)));
   if (used && !to) throw new Refused("Choose a department.");
 
-  const moved = w.org.people.filter((p) => p.active && p.deptId === id), inReview = await waitingFor(w, id);
+  const moved = w.org.people.filter((p) => p.active && p.deptId === id), alsoHere = w.org.people.filter((p) => p.active && p.alsoIn.includes(id)), inReview = await waitingFor(w, id);
   if (to) {
     await w.tx.update(people).set({ deptId: to.id }).where(eq(people.deptId, id));
     await w.tx.update(invites).set({ deptId: to.id }).where(eq(invites.deptId, id));
+    // "Also works in" follows, without naming a department twice or the person's main one.
+    for (const t of [people, invites]) await w.tx.update(t).set({ alsoIn: sql`array(select distinct s from unnest(array_replace(${t.alsoIn}, ${id}, ${to.id})) s where s <> coalesce(${t.deptId}, ''))` }).where(sql`${id} = any(${t.alsoIn}) or ${to.id} = any(${t.alsoIn})`);
     await w.tx.update(revisions).set({ homeDeptId: to.id }).where(eq(revisions.homeDeptId, id));
     await w.reload();
     for (const r of inReview) await reroute(w, r, w.org.name(r.approverId));
@@ -198,7 +210,9 @@ export async function removeDept(w: Work, id: string, toId: string | null) {
   await w.reload();
   if (to) {
     for (const p of moved) await w.notify(p.id, { icon: "team", title: `You're now in ${to.name}`, text: `${d.name} was removed${p.id === d.leadId ? ", so you're no longer its line manager" : ""}.`, link: "/" });
-    if (moved.length) await w.notify(to.leadId, { icon: "team", title: `${plural(moved.length, "person", "people")} joined ${to.name}`, text: `They moved from ${d.name}, which was removed. You approve their SOPs.`, link: "/approvals" });
+    for (const p of alsoHere) await w.notify(p.id, { icon: "team", title: w.org.inDept(p.id, to.id) && (p.deptId === to.id || p.alsoIn.includes(to.id)) ? `${d.name} was removed` : `You now also work in ${to.name}`, text: `${d.name}'s SOPs are in ${to.name} now${p.id === d.leadId ? `, and you're no longer ${d.name}'s line manager` : ""}.`, link: "/" });
+    const joined = moved.filter((p) => p.id !== to.leadId).length;
+    if (joined) await w.notify(to.leadId, { icon: "team", title: `${plural(joined, "person", "people")} joined ${to.name}`, text: `They moved from ${d.name}, which was removed. You approve their SOPs.`, link: "/approvals" });
   }
   await w.log("Removed a department", d.name, to ? `Moved to ${to.name}` : "");
 }

@@ -13,7 +13,7 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 export async function loadDirectory(db: Db): Promise<Directory> {
   // One after the other: this also runs inside a transaction, which is a single connection.
-  const ps = await db.select({ id: people.id, name: people.name, deptId: people.deptId, tint: people.tint, picture: people.picture, active: people.active, admin: people.admin, ceo: people.ceo, owner: people.owner }).from(people).orderBy(people.createdAt);
+  const ps = await db.select({ id: people.id, name: people.name, deptId: people.deptId, alsoIn: people.alsoIn, tint: people.tint, picture: people.picture, active: people.active, admin: people.admin, ceo: people.ceo, owner: people.owner }).from(people).orderBy(people.createdAt);
   const ds = await db.select({ id: departments.id, name: departments.name, slug: departments.slug, leadId: departments.leadId }).from(departments).orderBy(departments.name);
   return { people: ps, depts: ds };
 }
@@ -104,7 +104,7 @@ export async function navCounts(db: Db, pid: string) {
 
 export async function listInvites(db: Db): Promise<Invite[]> {
   const rows = await db.select().from(invites).orderBy(desc(invites.createdAt));
-  return rows.map((i) => ({ id: i.id, email: i.email, deptId: i.deptId, at: iso(i.createdAt)! }));
+  return rows.map((i) => ({ id: i.id, email: i.email, deptId: i.deptId, alsoIn: i.alsoIn, at: iso(i.createdAt)! }));
 }
 export async function emailsOf(db: Db) {
   return Object.fromEntries((await db.select({ id: people.id, email: people.email }).from(people).where(eq(people.active, true))).map((p) => [p.id, p.email]));

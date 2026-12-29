@@ -92,10 +92,10 @@ export async function clearNotes(ids: string[], cleared: boolean) {
 
 /* ---------- Settings ---------- */
 export async function saveStyles(s: ReadingStyles) { return act((w) => people.saveStyles(w, s)); }
-export async function invitePerson(email: string, deptId: string) { return act((w) => people.invite(w, str(email), str(deptId))); }
-export async function changeInvite(id: string, deptId: string) { return act((w) => people.changeInvite(w, str(id), str(deptId))); }
+export async function invitePerson(email: string, deptId: string, alsoIn: string[]) { return act((w) => people.invite(w, str(email), str(deptId), strs(alsoIn))); }
+export async function changeInvite(id: string, deptId: string, alsoIn: string[]) { return act((w) => people.changeInvite(w, str(id), str(deptId), strs(alsoIn))); }
 export async function cancelInvite(id: string) { return act((w) => people.cancelInvite(w, str(id))); }
-export async function setAccess(id: string, deptId: string, access: Access) { return act((w) => people.setAccess(w, str(id), str(deptId), access)); }
+export async function setAccess(id: string, deptId: string, access: Access, alsoIn: string[], leads: string[]) { return act((w) => people.setAccess(w, str(id), str(deptId), access, { alsoIn: strs(alsoIn), leads: strs(leads) })); }
 export async function removePerson(id: string) { return act((w) => people.removePerson(w, str(id))); }
 export async function addDept(name: string) { return act((w) => people.addDept(w, str(name))); }
 export async function renameDept(id: string, name: string) { return act((w) => people.renameDept(w, str(id), str(name))); }

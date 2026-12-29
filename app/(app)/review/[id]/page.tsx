@@ -62,7 +62,7 @@ export default async function ReviewPage({ params, searchParams }: Props) {
   return (
     <View name="review"><Crumb items={[up, [title]]} />
       <div className="head rv-head"><h1>{title}</h1><div className="rv-chips"><Chip tone="type">{base ? `Changes to version ${base.version}` : "New SOP"}</Chip></div></div>
-      <div className="rv-meta"><Who person={author} sub={`${org.roleLabel(r.authorId)}, ${org.deptName(author?.deptId)}`} /></div>
+      <div className="rv-meta"><Who person={author} sub={`${org.roleLabel(r.authorId)}, ${author ? org.placeLabel(author) : ""}`} /></div>
       {why && <div className="rv-notice"><Msg>{why}</Msg></div>}
       <Review r={{ id, seen: r.submittedAt ?? "", title, isUpdate: !!base, author: org.name(r.authorId), approver: org.name(r.approverId), homeDept: org.deptName(r.homeDeptId), state: r.state, waited: org.waitingDays(r), next: r.slug && base ? bump(base.version!) : "1.0", now: base?.version ?? null }}
         as={as} mine={mine} tab={tab === "details" ? "details" : "text"} details={details} html={withoutRelated(d ? d.html : html) || "<p>This SOP is empty.</p>"}

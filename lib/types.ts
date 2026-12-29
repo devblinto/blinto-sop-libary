@@ -7,7 +7,10 @@ export type Person = {
   id: string;
   name: string;
   email?: string;
+  /** Their main department. Its line manager approves their SOPs. */
   deptId: string | null;
+  /** The other departments they work in. */
+  alsoIn: string[];
   tint: number;
   /** Google photo. Initials stand in for it when there isn't one. */
   picture: string | null;
@@ -105,4 +108,4 @@ export type Note = {
 };
 
 export type Access = "employee" | "lead" | "admin" | "lead-admin" | "owner" | "ceo";
-export type Invite = { id: string; email: string; deptId: string; at: string };
+export type Invite = { id: string; email: string; deptId: string; alsoIn: string[]; at: string };

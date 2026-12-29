@@ -109,7 +109,7 @@ export function Library({ docs, params, found: startFound, list: startList }: { 
     </div>
   );
   else if (hasQ) body = <div className="card libbox"><ul className="doclist">{shown.map((d) => <ResultRow key={d.slug} d={d} hit={hits.get(d.slug)!} />)}</ul></div>;
-  else if (!active.length && !sort) body = org.depts.map((d) => ({ d, rows: shown.filter((x) => x.deptId === d.id) })).filter((g) => g.rows.length).sort((a, b) => Number(b.d.id === me.deptId) - Number(a.d.id === me.deptId) || a.d.name.localeCompare(b.d.name)).map(({ d, rows }) => (
+  else if (!active.length && !sort) body = org.depts.map((d) => ({ d, rows: shown.filter((x) => x.deptId === d.id) })).filter((g) => g.rows.length).sort((a, b) => Number(b.d.id === me.deptId) - Number(a.d.id === me.deptId) || Number(org.inDept(me.id, b.d.id)) - Number(org.inDept(me.id, a.d.id)) || a.d.name.localeCompare(b.d.name)).map(({ d, rows }) => (
     <section key={d.id} className="hsec" aria-label={d.name}><header className="hsec-h"><h3>{d.name} <span className="count">{rows.length}</span></h3>
       {rows.length > SHOW && <button type="button" className="link showall" onClick={() => { change({ department: d.id }); scrollTo(0, 0); }}>See all<Sr> {plural(rows.length, "document")} from {d.name}</Sr></button>}</header>{browse(rows.slice(0, SHOW))}</section>
   ));

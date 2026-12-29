@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { logOut } from "@/app/actions";
 import type { IconName } from "@/lib/icons";
-import { plural } from "@/lib/text";
+import { listAnd, plural } from "@/lib/text";
 import { useApp } from "./app-context";
 import { ShortcutsDialog } from "./shortcuts";
 import { Menu, type MenuItem } from "./menu";
@@ -63,14 +63,14 @@ export function Shell({ counts, rail: startRail, children }: { counts: { unread:
     ...(org.canSettings(me.id) ? [["/settings", "settings", "Settings", at === "settings"] as [string, IconName, string, boolean]] : []),
   ];
   const led = org.leadOf(me.id).filter((d) => !me.ceo || d.id !== me.deptId);
-  const roles = [me.ceo && "CEO", ...led.map((d) => (d.id === me.deptId ? "Line manager" : `Line manager, ${d.name}`)), me.owner && "Owner", me.admin && "Admin"].filter(Boolean).join(", ");
+  const roles = [me.ceo && "CEO", !!led.length && (me.ceo || org.managesOnly(me.id) ? `Line manager, ${listAnd(led.map((d) => d.name))}` : "Line manager"), me.owner && "Owner", me.admin && "Admin"].filter(Boolean).join(", ");
   const account: MenuItem[] = [
     ...(org.canSettings(me.id) ? [{ icon: "settings", label: "Settings", href: "/settings" } as MenuItem] : []),
     { icon: "keyboard", label: "Keyboard shortcuts", onPick: () => setKeys(true) },
     "divider",
     { icon: "logout", label: "Log out", onPick: () => { void logOut(); } },
   ];
-  const head = <><div className="mperson" role="presentation"><Avatar {...me} className="lg40" /><span><b>{me.name}</b><small>{org.deptName(me.deptId)}{roles && ` · ${roles}`}</small></span></div><div className="mdiv" role="separator" /></>;
+  const head = <><div className="mperson" role="presentation"><Avatar {...me} className="lg40" /><span><b>{me.name}</b><small>{org.deptsOf(me.id).map((d) => d.name).join(", ")}{roles && ` · ${roles}`}</small></span></div><div className="mdiv" role="separator" /></>;
 
   return (
     <>

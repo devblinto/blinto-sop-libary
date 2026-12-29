@@ -45,7 +45,8 @@ Add the next numbered file to `drizzle/`, update `server/db/schema.ts` to match,
 
 ## Rules worth knowing
 
-- An employee's SOP goes to their own line manager. A line manager's, an Admin's or the owner's goes to the CEO, and so does everyone's in a department without a line manager. The CEO publishes directly. Nobody approves their own SOP.
+- Someone can work in several departments: a main one, and others under "Also works in". They can update the SOPs of all of them, and can be line manager of any of them.
+- An employee's SOP goes to the line manager of their main department. A line manager's, an Admin's or the owner's goes to the CEO, and so does everyone's in a department without a line manager. The CEO publishes directly. Nobody approves their own SOP.
 - After 2 working days the approver gets a reminder. After 3, the CEO can decide for a line manager. Working days are Monday to Friday without the public holidays in `lib/dates.ts`.
 - One update per SOP can be open at a time. An update adds 0.1 to the version, and every published version stays readable.
 - Everything that becomes SOP text goes through `cleanHTML` and then a second sanitizer on the server (`server/content.ts`). SOPs are text only.

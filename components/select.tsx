@@ -25,8 +25,13 @@ export function Select({ id, value, onChange, options, label, placeholder, filte
   useLayoutEffect(() => {
     const p = pop.current, b = btn.current;
     if (!open || !p || !b) return;
-    const r = p.getBoundingClientRect(), at = b.getBoundingClientRect(), below = innerHeight - at.bottom - 12;
-    const tight = below < r.height, up = tight && below < 160 && at.top > r.height + 16;
+    const r = p.getBoundingClientRect(), at = b.getBoundingClientRect();
+    // A dialog that scrolls cuts the list off at its own edges, not the window's.
+    let clip = b.parentElement;
+    while (clip && !/auto|scroll/.test(getComputedStyle(clip).overflowY)) clip = clip.parentElement;
+    const edge = clip?.closest(".dlg") ? clip.getBoundingClientRect() : null;
+    const below = Math.min(innerHeight, edge?.bottom ?? innerHeight) - at.bottom - 12, above = at.top - Math.max(0, edge?.top ?? 0);
+    const tight = below < r.height, up = tight && (below < 160 || !!edge) && above > r.height + (edge ? 6 : 16);
     setSide({ r: r.right > innerWidth - 8, up, max: tight && !up ? Math.max(below, 120) : 0 });
     (p.querySelector<HTMLElement>("[aria-selected=true]") ?? items()[0])?.focus({ preventScroll: true });
   }, [open]);
